@@ -3,9 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'x'.repeat(48);
 process.env.DATABASE_URL = 'file:./test.db';
+// Never call real AI providers from tests, even if a developer's .env has keys.
+process.env.GROQ_API_KEY = '';
+process.env.GEMINI_API_KEY = '';
 
 const { buildApp } = await import('../src/app.js');
 const { prisma } = await import('../src/db.js');
+const { screen } = await import('../src/routes/exercise.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 beforeAll(async () => {
@@ -135,6 +139,47 @@ describe('ai', () => {
     );
     expect(chat.statusCode).toBe(200);
     expect(chat.json().reply).toContain('not a medical diagnosis');
+  });
+});
+
+describe('exercise plan', () => {
+  const base = { stage: 'pregnant' as const, gestationalWeek: 24, trimester: 2, conditions: [], complications: [], recentSymptoms: [], recentMoods: [], recentReadings: [], upcomingCheckups: [] };
+
+  it('screens red flags, conditions and readings before any AI is involved', () => {
+    expect(screen(base).status).toBe('ok');
+    expect(screen({ ...base, recentSymptoms: ['Spotting'] }).status).toBe('pause');
+    expect(screen({ ...base, recentSymptoms: ['Reduced fetal movement'] }).status).toBe('pause');
+    expect(screen({ ...base, recentReadings: [{ kind: 'bp', systolic: 146, diastolic: 88, daysAgo: 2 }] }).status).toBe('pause');
+    expect(screen({ ...base, recentReadings: [{ kind: 'bp', systolic: 150, diastolic: 95, daysAgo: 30 }] }).status).toBe('ok');
+    expect(screen({ ...base, conditions: ['Pre-eclampsia'] }).status).toBe('pause');
+    // A past-pregnancy complication is a reason for care, not a stop.
+    expect(screen({ ...base, complications: ['Pre-eclampsia'] }).status).toBe('caution');
+    expect(screen({ ...base, complications: ['C-section delivery'] }).status).toBe('ok');
+    expect(screen({ ...base, clinicalInstructions: 'Strict bed rest' }).status).toBe('pause');
+    expect(screen({ ...base, conditions: ['Gestational diabetes'] }).status).toBe('caution');
+    expect(screen({ ...base, multiplePregnancyType: 'twins' }).status).toBe('caution');
+    expect(screen({ ...base, recentReadings: [{ kind: 'hemoglobin', value: 9.8 }] }).status).toBe('caution');
+    expect(screen({ ...base, stage: 'postpartum', gestationalWeek: null, postpartumWeek: 3 }).status).toBe('caution');
+    // The strictest finding wins.
+    expect(screen({ ...base, conditions: ['Gestational diabetes'], recentSymptoms: ['Dizziness'] }).status).toBe('pause');
+  });
+
+  it('returns a rules-based plan without an AI key, and no sessions when paused', async () => {
+    const a = await register('exercise@example.com');
+    expect((await post('/ai/exercise-plan', base)).statusCode).toBe(401);
+
+    const ok = await post('/ai/exercise-plan', { ...base, upcomingCheckups: [{ title: 'Anomaly scan', inDays: 3 }] }, a.accessToken);
+    expect(ok.statusCode).toBe(200);
+    const plan = ok.json();
+    expect(plan).toMatchObject({ status: 'ok', source: 'rules' });
+    expect(plan.sessions.length).toBeGreaterThan(0);
+    expect(plan.checkupNote).toContain('Anomaly scan');
+    expect(plan.warningSigns.length).toBeGreaterThan(0);
+
+    const paused = await post('/ai/exercise-plan', { ...base, recentSymptoms: ['Bleeding'] }, a.accessToken);
+    expect(paused.json()).toMatchObject({ status: 'pause', sessions: [] });
+
+    expect((await post('/ai/exercise-plan', { stage: 'astronaut' }, a.accessToken)).statusCode).toBe(400);
   });
 });
 

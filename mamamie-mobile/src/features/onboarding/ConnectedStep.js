@@ -3,11 +3,14 @@ import { View } from 'react-native';
 import { ChipGroup } from '../../components/forms';
 import { DEVICE_OPTIONS, METRIC_OPTIONS, toggleChip } from '../../models/onboarding';
 import { StepIntro, SectionCard, InfoPill } from './StepLayout';
+import HealthConnectCard from './HealthConnectCard';
 
 export default function ConnectedStep({ draft, set }) {
   return (
     <View style={{ gap: 20 }}>
-      <StepIntro eyebrow="CONNECTED HEALTH" title="Do you use any health devices?" body="Tell us what you have — syncing comes later, and only with your permission." />
+      <StepIntro eyebrow="CONNECTED HEALTH" title="Do you use any health devices?" body="Connect your watch now, or just tell us what you have. Nothing is shared without your permission." />
+
+      <HealthConnectCard draft={draft} set={set} />
 
       <SectionCard title="Devices" icon="watch">
         <ChipGroup options={DEVICE_OPTIONS} value={draft.connectedDevices} onToggle={(k) => set({ connectedDevices: toggleChip(draft.connectedDevices, k) })} />

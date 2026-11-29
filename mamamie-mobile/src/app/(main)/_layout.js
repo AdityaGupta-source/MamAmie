@@ -7,6 +7,7 @@ import { useUi } from '../../stores/uiStore';
 import { goTab, KEY_FOR_PATH } from '../../services/navigation';
 import { useScheduleSync } from '../../stores/useScheduleSync';
 import QuickActionsSheet from '../../features/log/QuickActionsSheet';
+import { useKeyboardTop } from '../../services/useKeyboard';
 
 const SECTION = {
   home: 'Home',
@@ -26,6 +27,8 @@ export default function MainLayout() {
   const { amber } = useUi();
   useScheduleSync();
   const [quickOpen, setQuickOpen] = useState(false);
+  // The tab bar would sit between the content and the keyboard while typing, so hide it then.
+  const keyboardOpen = useKeyboardTop() != null;
 
   // Remember the last main tab so back-arrow screens return to it.
   const lastTab = useRef('home');
@@ -43,7 +46,7 @@ export default function MainLayout() {
       <View style={styles.content}>
         <Slot />
       </View>
-      <BottomNav current={current} onChange={(key) => (key === 'log' ? setQuickOpen(true) : goTab(key))} />
+      {!keyboardOpen && <BottomNav current={current} onChange={(key) => (key === 'log' ? setQuickOpen(true) : goTab(key))} />}
       <QuickActionsSheet visible={quickOpen} onClose={() => setQuickOpen(false)} onOpenHydration={() => goTab('log')} />
       {amber && <View pointerEvents="none" style={styles.amber} />}
     </View>

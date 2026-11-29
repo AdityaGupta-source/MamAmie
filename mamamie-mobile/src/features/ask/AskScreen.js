@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -7,8 +7,6 @@ import {
   ActivityIndicator,
   Linking,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Colors, Fonts, Radius } from '../../constants/theme';
 import { Icon, T } from '../../components/ui';
@@ -19,6 +17,7 @@ import { pregnancyStatus } from '../../services/pregnancyDating';
 import { toDayKey } from '../../services/dayKey';
 import { emergencyMessageFor } from '../../services/safetyScreening';
 import { askMaternalAssistant, ASK_DISCLAIMER } from '../../services/gemini';
+import { useKeyboardTop } from '../../services/useKeyboard';
 
 function suggestedQuestionsFor(preg, stage) {
   if (stage === 'postpartum') {
@@ -99,6 +98,18 @@ export default function AskScreen() {
   const [sending, setSending] = useState(false);
   const scrollRef = useRef(null);
 
+  // Keep the question box above the keyboard. Apps draw edge-to-edge on Android now, so the window
+  // no longer shrinks for the keyboard (checked on a device); iOS never did. Pad the screen by however
+  // much the keyboard covers it. If a device does resize, the measured bottom moves up and this is 0.
+  const rootRef = useRef(null);
+  const [rootBottom, setRootBottom] = useState(null);
+  const keyboardTop = useKeyboardTop();
+  const keyboardInset = keyboardTop != null && rootBottom != null ? Math.max(0, rootBottom - keyboardTop) : 0;
+  const measureRoot = () => rootRef.current?.measureInWindow?.((x, y, w, h) => setRootBottom(y + h));
+  useEffect(() => {
+    if (keyboardTop != null) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+  }, [keyboardTop]);
+
   const { profile } = useOnboarding();
   const food = useFood();
   const assistant = useAssistant();
@@ -151,11 +162,7 @@ export default function AskScreen() {
   const messages = assistant.state.messages || [];
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
-    >
+    <View ref={rootRef} onLayout={measureRoot} style={[styles.root, { paddingBottom: keyboardInset }]}>
       {/* Segmented Toggle */}
       <View style={styles.segmentWrap}>
         {[
@@ -288,7 +295,7 @@ export default function AskScreen() {
           </ScrollView>
 
           {/* Bottom Composer */}
-          <View style={styles.composer}>
+          <View style={[styles.composer, keyboardTop != null && { paddingBottom: 10 }]}>
             <TextInput
               style={styles.input}
               placeholder="Ask a pregnancy or postpartum question…"
@@ -309,7 +316,7 @@ export default function AskScreen() {
           </View>
         </>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -342,7 +349,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
     padding: 18,
     gap: 8,
   },
@@ -366,26 +373,30 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
     padding: 20,
     alignItems: 'center',
   },
   bubble: {
     maxWidth: '88%',
     padding: 14,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
   },
   userBubble: {
     alignSelf: 'flex-end',
     backgroundColor: Colors.primary,
+    borderBottomRightRadius: 6,
   },
   botBubble: {
     alignSelf: 'flex-start',
     backgroundColor: Colors.surfaceContainerLowest,
+    borderBottomLeftRadius: 6,
+    borderWidth: 1,
+    borderColor: Colors.surfaceContainerHigh,
   },
   emergencyCard: {
     backgroundColor: Colors.errorContainer,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
     padding: 16,
     gap: 10,
     borderWidth: 1,
@@ -405,18 +416,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 96,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 16,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.surfaceContainerHigh,
   },
   input: {
     flex: 1,
     minHeight: 44,
     maxHeight: 110,
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
     paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingTop: 11,
+    paddingBottom: 11,
+    textAlignVertical: 'center',
     fontFamily: Fonts.regular,
     fontSize: 14,
     color: Colors.onSurface,
