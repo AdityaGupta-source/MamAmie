@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Image } from 'react-native';
-import Svg, { Rect, Line, Polyline, Circle } from 'react-native-svg';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
 import { KickCounterCard, ContractionTimerCard } from '../sessions/SessionCards';
 import { Icon, T } from '../../components/ui';
@@ -8,7 +7,7 @@ import { useOnboarding } from '../../stores/onboardingStore';
 import { useJournal, timelineFor, upcomingFrom, weightHistory } from '../../stores/journalStore';
 import { pregnancyStatus } from '../../services/pregnancyDating';
 import { detectMissed, reviseAllMissed } from '../../services/clinicalSchedule';
-import { toDayKey, formatDayKey } from '../../services/dayKey';
+import { toDayKey, formatDayKey, addDays } from '../../services/dayKey';
 import CalendarCard from './CalendarCard';
 import { DayTimeline, UpcomingCard, MissedBanner } from './DayTimeline';
 import { MoodCard, CheckpointsCard, DayWeightCard } from './DayTrackers';
@@ -16,6 +15,8 @@ import EntryEditorSheet from './EntryEditorSheet';
 import EntryDetailSheet from './EntryDetailSheet';
 import NutritionDashboard from '../food/NutritionDashboard';
 import HealthMetricsDashboard from '../health/HealthMetricsDashboard';
+import TrendChart from '../../components/TrendChart';
+import { chartLabel } from '../../services/mockHealthData';
 import ExercisePlanCard from '../exercise/ExercisePlanCard';
 
 const doctor = require('../../../assets/images/doctor.jpg');
@@ -162,11 +163,6 @@ export default function TrackScreen({ onNavigate }) {
               <T v="labelSm" color={Colors.secondary} style={{ fontFamily: Fonts.semibold }}>{'< 140/90 Target'}</T>
             </View>
             <BpChart />
-            <View style={[styles.rowBetween, { paddingHorizontal: 4 }]}>
-              {['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Today'].map((d) => (
-                <T key={d} v="labelSm" color={d === 'Today' ? Colors.onSurface : Colors.onSurfaceVariant} style={d === 'Today' && { fontFamily: Fonts.bold }}>{d}</T>
-              ))}
-            </View>
           </View>
         </View>
       )}
@@ -357,23 +353,19 @@ function VitalsWeightCard({ history, unit, onLog }) {
 }
 
 function BpChart() {
-  const w = 300;
-  const h = 96;
-  const min = 100;
-  const max = 145;
-  const y = (v) => h - ((v - min) / (max - min)) * h;
-  const pts = BP_WEEK.map((v, i) => [12 + (i * (w - 24)) / (BP_WEEK.length - 1), y(v)]);
+  const today = toDayKey();
+  const points = BP_WEEK.map((v, i) => {
+    const k = addDays(today, i - (BP_WEEK.length - 1));
+    return { id: k, label: i === BP_WEEK.length - 1 ? 'Today' : chartLabel(k, 'week'), value: v, value2: Math.round(v * 0.64) };
+  });
   return (
-    <View style={styles.chart}>
-      <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
-        <Rect x="0" y={y(140)} width={w} height={y(110) - y(140)} rx="8" fill={Colors.secondaryFixed} opacity={0.55} />
-        <Line x1="0" x2={w} y1={y(140)} y2={y(140)} stroke={Colors.secondary} strokeDasharray="4 4" strokeWidth="1" opacity={0.6} />
-        <Polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={Colors.primary} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-        {pts.map(([cx, cy], i) => (
-          <Circle key={i} cx={cx} cy={cy} r={i === pts.length - 1 ? 5 : 3.5} fill={Colors.primary} stroke="#fff" strokeWidth={i === pts.length - 1 ? 2 : 0} />
-        ))}
-      </Svg>
-    </View>
+    <TrendChart
+      points={points}
+      unit="mmHg"
+      height={170}
+      limits={[{ value: 140, label: '140 limit' }, { value: 90, label: '90 limit' }]}
+      series={[{ name: 'Systolic (top)', color: Colors.primary }, { name: 'Diastolic (bottom)', color: Colors.secondary }]}
+    />
   );
 }
 

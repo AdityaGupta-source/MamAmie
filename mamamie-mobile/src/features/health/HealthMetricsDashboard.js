@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
-import Svg, { Rect, Polyline, Circle, Line } from 'react-native-svg';
 import { Colors, Fonts, Radius } from '../../constants/theme';
 import { Icon, T, Pill } from '../../components/ui';
 import { PrimaryButton } from '../../components/forms';
 import Sheet from '../../components/Sheet';
 import ScanReportModal from '../../components/ScanReportModal';
 import { useHealth } from '../../stores/healthStore';
-import { HEALTH_METRICS, getDemoSeries } from '../../services/mockHealthData';
+import TrendChart from '../../components/TrendChart';
+import { HEALTH_METRICS, getDemoSeries, chartLabel } from '../../services/mockHealthData';
 import { toDayKey, formatDayKey } from '../../services/dayKey';
 
 const RANGES = [
@@ -43,33 +43,20 @@ export default function HealthMetricsDashboard({ dayKey }) {
   // Combine demo series with latest manual points (manual points stay clearly labeled; never mixed silently)
   const chartPoints = useMemo(() => {
     if (manualReadings.length >= 2) {
+      const count = range === 'month' ? 14 : 7;
       return manualReadings
-        .slice(0, 7)
+        .slice(0, count)
         .reverse()
         .map((r) => ({
           id: r.id,
-          label: formatDayKey(r.dayKey).split(',')[0],
+          label: chartLabel(r.dayKey, range === 'day' ? 'month' : range),
           value: r.systolic ?? r.value ?? 0,
+          value2: selectedMetric === 'bp' ? r.diastolic : null,
           isDemo: false,
         }));
     }
-    return demoPoints;
-  }, [manualReadings, demoPoints]);
-
-  const values = chartPoints.map((p) => Number(p.value || 0));
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const span = Math.max(1, maxVal - minVal);
-  const W = 290;
-  const H = 110;
-  const padY = 16;
-
-  const coords = chartPoints.map((p, idx) => {
-    const x = chartPoints.length === 1 ? W / 2 : (idx / (chartPoints.length - 1)) * (W - 24) + 12;
-    const y = H - padY - ((Number(p.value) - minVal) / span) * (H - padY * 2);
-    return { ...p, x, y };
-  });
-  const polylinePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+    return demoPoints.map((p) => ({ ...p, value2: selectedMetric === 'bp' ? p.diastolic : null }));
+  }, [manualReadings, demoPoints, range, selectedMetric]);
 
   const handleSaveManual = () => {
     if (selectedMetric === 'bp') {
@@ -187,21 +174,14 @@ export default function HealthMetricsDashboard({ dayKey }) {
 
         {/* SVG Trend Chart with Non-Diagnostic Reference Band */}
         <View style={styles.chartBox}>
-          <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
-            <Rect x={0} y={padY + 10} width={W} height={H - (padY + 10) * 2} rx={8} fill="rgba(168, 181, 138, 0.16)" />
-            <Line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="rgba(45, 58, 71, 0.08)" strokeDasharray="4 4" />
-            {coords.length > 1 && (
-              <Polyline fill="none" stroke={Colors.primary} strokeWidth="2.5" points={polylinePoints} />
-            )}
-            {coords.map((c) => (
-              <Circle key={c.id} cx={c.x} cy={c.y} r="4" fill={c.isDemo ? Colors.tertiary : Colors.primary} />
-            ))}
-          </Svg>
-          <View style={styles.axisRow}>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>{chartPoints[0]?.label}</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>{chartPoints[Math.floor(chartPoints.length / 2)]?.label}</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>{chartPoints[chartPoints.length - 1]?.label}</T>
-          </View>
+          <T v="labelSm" color={Colors.onSurfaceVariant}>{metricInfo.unit}</T>
+          <TrendChart
+            points={chartPoints}
+            unit={metricInfo.unit}
+            band={metricInfo.band}
+            limits={metricInfo.limits}
+            series={metricInfo.series ? [{ name: metricInfo.series[0], color: Colors.primary }, { name: metricInfo.series[1], color: Colors.secondary }] : [{ name: metricInfo.label, color: Colors.primary }]}
+          />
         </View>
       </View>
 
