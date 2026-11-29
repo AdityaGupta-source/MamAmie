@@ -98,7 +98,9 @@ export default function AskScreen() {
   const [sending, setSending] = useState(false);
   const scrollRef = useRef(null);
 
-  // Keep the question box above the keyboard: pad the screen by however much the keyboard covers it.
+  // Keep the question box above the keyboard. Apps draw edge-to-edge on Android now, so the window
+  // no longer shrinks for the keyboard (checked on a device); iOS never did. Pad the screen by however
+  // much the keyboard covers it. If a device does resize, the measured bottom moves up and this is 0.
   const rootRef = useRef(null);
   const [rootBottom, setRootBottom] = useState(null);
   const keyboardTop = useKeyboardTop();
@@ -347,7 +349,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
     padding: 18,
     gap: 8,
   },
@@ -371,26 +373,30 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
     padding: 20,
     alignItems: 'center',
   },
   bubble: {
     maxWidth: '88%',
     padding: 14,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
   },
   userBubble: {
     alignSelf: 'flex-end',
     backgroundColor: Colors.primary,
+    borderBottomRightRadius: 6,
   },
   botBubble: {
     alignSelf: 'flex-start',
     backgroundColor: Colors.surfaceContainerLowest,
+    borderBottomLeftRadius: 6,
+    borderWidth: 1,
+    borderColor: Colors.surfaceContainerHigh,
   },
   emergencyCard: {
     backgroundColor: Colors.errorContainer,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md,
     padding: 16,
     gap: 10,
     borderWidth: 1,
@@ -410,18 +416,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 16,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.surfaceContainerHigh,
   },
   input: {
     flex: 1,
     minHeight: 44,
     maxHeight: 110,
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
     paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingTop: 11,
+    paddingBottom: 11,
+    textAlignVertical: 'center',
     fontFamily: Fonts.regular,
     fontSize: 14,
     color: Colors.onSurface,

@@ -45,9 +45,9 @@ export default function Header({ section, variant = 'main', title, onBack, onPro
         ) : (
           <View style={styles.row}>
             <Logo size={32} />
-            <View>
-              <T v="headlineSm" style={{ lineHeight: 20 }}>MamAmie</T>
-              <T v="labelSm" color={Colors.onSurfaceVariant}>{section}</T>
+            <View style={{ flexShrink: 1 }}>
+              <T v="headlineSm" numberOfLines={1} style={{ lineHeight: 20 }}>MamAmie</T>
+              <T v="labelSm" numberOfLines={1} color={Colors.onSurfaceVariant}>{section}</T>
             </View>
           </View>
         )}
@@ -56,8 +56,7 @@ export default function Header({ section, variant = 'main', title, onBack, onPro
           {variant === 'main' && (
             <>
               <TouchableOpacity style={styles.stagePill} activeOpacity={0.8} onPress={onProfile} accessibilityLabel="Your journey stage">
-                <T v="labelSm" color={Colors.primary} style={styles.semibold}>{stagePillLabel(profile)}</T>
-                <Icon name="keyboard-arrow-down" size={16} color={Colors.primary} />
+                <T v="labelSm" numberOfLines={1} color={Colors.primary} style={[styles.semibold, { flexShrink: 1 }]}>{stagePillLabel(profile)}</T>
               </TouchableOpacity>
               <TouchableOpacity style={styles.sosPill} activeOpacity={0.8} onPress={() => setSosOpen(true)}>
                 <Icon name="emergency" size={14} color={Colors.error} />
@@ -115,9 +114,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 10,
-    gap: 6,
+    gap: 4,
     backgroundColor: 'rgba(247,249,255,0.92)',
     shadowColor: '#0f1d29',
     shadowOffset: { width: 0, height: 1 },
@@ -126,7 +125,7 @@ const styles = StyleSheet.create({
     elevation: 2,
     zIndex: 10,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   backBtn: { minWidth: 36, minHeight: 44, justifyContent: 'center', marginLeft: -6 },
   semibold: { fontFamily: 'PlusJakartaSans_600SemiBold' },
   stagePill: {
@@ -134,9 +133,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     minHeight: 40,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerHigh,
+    flexShrink: 1,
   },
   sosPill: {
     flexDirection: 'row',
@@ -146,6 +146,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: Radius.full,
     backgroundColor: Colors.errorContainer,
+    flexShrink: 0,
     ...Shadow.sm,
   },
   avatar: { width: 32, height: 32, borderRadius: 16 },
