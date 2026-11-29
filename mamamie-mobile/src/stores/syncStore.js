@@ -1,6 +1,6 @@
 // Cloud sync. Local storage stays the source of truth; this mirrors it to the backend while the user is
 // signed in and has sync switched on. See services/syncModel.js for the diff/merge rules.
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, ApiError } from '../services/api';
@@ -45,7 +45,9 @@ export function SyncProvider({ children }) {
   // Always-current view of everything the engine reads, so async work never sees stale state.
   const live = useRef({});
   const syncNowRef = useRef(null);
-  useEffect(() => {
+  // Layout effect, not a passive one: children's passive effects (e.g. AuthScreen calling syncNow right
+  // after sign-in) run before this provider's, and would otherwise see the old, signed-out auth state.
+  useLayoutEffect(() => {
     live.current = { journal, sessions, hydration, onboarding, food, health, persisted, auth };
   });
   const running = useRef(false);
