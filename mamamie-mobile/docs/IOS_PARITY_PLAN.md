@@ -224,7 +224,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
   text from `MaternalAIView.swift`.
 - Optional later: the iOS backend's grounded RAG endpoints (`/ai-assistant/query`, `/triage`, `/reports/explain`) are a reference for citations; reimplement in `backend/` rather than depending on the iOS deployment.
 
-### Phase 8 — Vault
+### Phase 8 — Vault — built 2026-11-30, needs device test
 - List of tests/reports, photos and attachments from the journal plus standalone documents.
 - Add via `expo-image-picker` / `expo-document-picker`; copy into
   `FileSystem.documentDirectory + 'vault/'` and reference by attachment id (never by original URI).
