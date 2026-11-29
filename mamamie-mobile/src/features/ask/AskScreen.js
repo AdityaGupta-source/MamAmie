@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Colors, Fonts, Radius } from '../../constants/theme';
-import { Icon, T, Pill } from '../../components/ui';
+import { Icon, T } from '../../components/ui';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { useFood } from '../../stores/foodStore';
 import { useAssistant } from '../../stores/assistantStore';

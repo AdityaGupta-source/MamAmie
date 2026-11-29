@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, TextInput, Linking, Pressable } from 'react-native';
 import { Colors, Fonts, Radius } from '../../constants/theme';
 import { usePersistentState } from '../../stores/usePersistentState';
+import { useOnboarding } from '../../stores/onboardingStore';
+import { postpartumStatus } from '../../services/pregnancyDating';
+import { toDayKey, formatDayKey } from '../../services/dayKey';
+import { generateUipSchedule } from '../../services/vaccinationScheduler';
 import { Icon, T, Pill } from '../../components/ui';
 
 const cardShadow = {
@@ -31,7 +35,8 @@ const comfortLabel = (v) => (v <= 2 ? 'Calm' : v <= 4 ? 'Mild Soreness' : v <= 7
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default function CircleScreen({ amber, setAmber }) {
-  const [mode, setMode] = usePersistentState('care_mode', 'postpartum');
+  const { profile, updateProfile } = useOnboarding();
+  const [mode, setMode] = usePersistentState('care_mode', profile?.stage === 'postpartum' ? 'postpartum' : 'postpartum');
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -50,34 +55,60 @@ export default function CircleScreen({ amber, setAmber }) {
         })}
       </View>
 
-      {mode === 'postpartum' ? <Postpartum amber={amber} setAmber={setAmber} /> : <LossSupport />}
+      {mode === 'postpartum'
+        ? <Postpartum amber={amber} setAmber={setAmber} profile={profile} />
+        : <LossSupport profile={profile} updateProfile={updateProfile} />}
     </ScrollView>
   );
 }
 
-function Postpartum({ amber, setAmber }) {
+function FeedBtn({ active, onPress, title, value, status, statusIcon }) {
+  return (
+    <TouchableOpacity style={[styles.feedBtn, active && { backgroundColor: Colors.primaryFixed }]} onPress={onPress} activeOpacity={0.85}>
+      <T v="labelMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ fontFamily: Fonts.medium }}>{title}</T>
+      <T v="headlineMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ marginTop: 2 }}>{value}</T>
+      <View style={[styles.row4, { marginTop: 4 }]}>
+        <Icon name={statusIcon} size={13} color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant} />
+        <T v="labelSm" color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant}>{status}</T>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function Postpartum({ amber, setAmber, profile }) {
+  const post = postpartumStatus(profile, toDayKey());
+  const [birthDateInput, setBirthDateInput] = usePersistentState('newborn_birth_date', profile?.childbirthDate || '');
+  const [uipDone, setUipDone] = usePersistentState('uip_vaccines_done', {});
+  const uipList = generateUipSchedule(birthDateInput || profile?.childbirthDate);
   const [feed, setFeed] = usePersistentState('feeding', { left: 860, right: 725, bottle: 90, active: 'left', runningSince: null });
   const [diapers, setDiapers] = usePersistentState('diapers', { wet: 5, dirty: 3 });
   const [lochia, setLochia] = usePersistentState('lochia', 'Serosa');
   const [comfort, setComfort] = usePersistentState('comfort', 3);
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     if (!feed.runningSince) return;
-    const id = setInterval(() => tick((n) => n + 1), 1000);
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [feed.runningSince]);
 
   const liveSecs = (side) =>
-    feed[side] + (feed.runningSince && feed.active === side ? Math.floor((Date.now() - feed.runningSince) / 1000) : 0);
+    feed[side] + (feed.runningSince && feed.active === side ? Math.max(0, Math.floor((now - feed.runningSince) / 1000)) : 0);
 
-  const stopRunning = (f) =>
-    f.runningSince ? { ...f, [f.active]: f[f.active] + Math.floor((Date.now() - f.runningSince) / 1000), runningSince: null } : f;
+  const stopRunning = (f, at) =>
+    f.runningSince ? { ...f, [f.active]: f[f.active] + Math.max(0, Math.floor((at - f.runningSince) / 1000)), runningSince: null } : f;
 
-  const toggleTimer = () =>
-    setFeed((f) => (f.runningSince ? stopRunning(f) : f.active === 'bottle' ? { ...f, bottle: f.bottle + 30 } : { ...f, runningSince: Date.now() }));
+  const toggleTimer = () => {
+    const at = Date.now();
+    setNow(at);
+    setFeed((f) => (f.runningSince ? stopRunning(f, at) : f.active === 'bottle' ? { ...f, bottle: f.bottle + 30 } : { ...f, runningSince: at }));
+  };
 
-  const pick = (side) => setFeed((f) => ({ ...stopRunning(f), active: side }));
+  const pick = (side) => {
+    const at = Date.now();
+    setNow(at);
+    setFeed((f) => ({ ...stopRunning(f, at), active: side }));
+  };
 
   const sideLabel = feed.active === 'left' ? 'Left' : 'Right';
   const actionLabel =
@@ -87,27 +118,18 @@ function Postpartum({ amber, setAmber }) {
         ? `Pause ${sideLabel} Session`
         : `Resume ${sideLabel} Session`;
 
-  const FeedBtn = ({ side, title, value, status, statusIcon }) => {
-    const active = feed.active === side;
-    return (
-      <TouchableOpacity style={[styles.feedBtn, active && { backgroundColor: Colors.primaryFixed }]} onPress={() => pick(side)} activeOpacity={0.85}>
-        <T v="labelMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ fontFamily: Fonts.medium }}>{title}</T>
-        <T v="headlineMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ marginTop: 2 }}>{value}</T>
-        <View style={[styles.row4, { marginTop: 4 }]}>
-          <Icon name={statusIcon} size={13} color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant} />
-          <T v="labelSm" color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant}>{status}</T>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
   return (
     <View style={{ gap: 24 }}>
       {/* Hero */}
       <View style={styles.card}>
         <View style={[styles.rowBetween, { alignItems: 'flex-start' }]}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Pill label="Day 18 • Fourth Trimester" dot={Colors.secondary} bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} />
+            <Pill
+              label={post ? `Day ${post.days} • Week ${post.week}` : 'Fourth Trimester'}
+              dot={Colors.secondary}
+              bg={Colors.secondaryContainer}
+              color={Colors.onSecondaryContainer}
+            />
             <T v="headlineLg" style={{ paddingTop: 4 }}>Gentle Restoration</T>
             <T v="bodySm" color={Colors.onSurfaceVariant}>Your uterus is contracting to pre-pregnancy size. Prioritize restorative rest today.</T>
           </View>
@@ -137,20 +159,22 @@ function Postpartum({ amber, setAmber }) {
         </View>
         <View style={styles.row8}>
           <FeedBtn
-            side="left"
+            active={feed.active === 'left'}
+            onPress={() => pick('left')}
             title="Left Breast"
             value={mmss(liveSecs('left'))}
             status={feed.runningSince && feed.active === 'left' ? 'Running' : feed.active === 'left' ? 'Paused' : 'Logged'}
             statusIcon={feed.runningSince && feed.active === 'left' ? 'timer' : feed.active === 'left' ? 'pause-circle-outline' : 'check'}
           />
           <FeedBtn
-            side="right"
+            active={feed.active === 'right'}
+            onPress={() => pick('right')}
             title="Right Breast"
             value={mmss(liveSecs('right'))}
             status={feed.runningSince && feed.active === 'right' ? 'Running' : feed.active === 'right' ? 'Paused' : 'Logged'}
             statusIcon={feed.runningSince && feed.active === 'right' ? 'timer' : feed.active === 'right' ? 'pause-circle-outline' : 'check'}
           />
-          <FeedBtn side="bottle" title="Bottle Feed" value={`${feed.bottle} ml`} status="Expressed" statusIcon="tune" />
+          <FeedBtn active={feed.active === 'bottle'} onPress={() => pick('bottle')} title="Bottle Feed" value={`${feed.bottle} ml`} status="Expressed" statusIcon="tune" />
         </View>
         <View style={styles.row8}>
           <TouchableOpacity style={styles.mainAction} onPress={toggleTimer} activeOpacity={0.85}>
@@ -251,14 +275,53 @@ function Postpartum({ amber, setAmber }) {
           </View>
         </View>
       </View>
+      {/* Newborn & India UIP Vaccinations (Phase 10) */}
+      <View style={[styles.card, { gap: 12 }]}>
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1 }}>
+            <T v="headlineSm">Newborn & India UIP Vaccines</T>
+            <T v="bodySm" color={Colors.onSurfaceVariant}>
+              {uipList.length ? 'Tap a vaccine to mark administered' : 'Enter baby’s birth date (YYYY-MM-DD) to generate schedule'}
+            </T>
+          </View>
+          <Pill label={`${Object.values(uipDone || {}).filter(Boolean).length}/${uipList.length || 12}`} bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} />
+        </View>
+        <TextInput
+          value={birthDateInput}
+          onChangeText={setBirthDateInput}
+          placeholder="Baby birth date (YYYY-MM-DD)"
+          placeholderTextColor="rgba(83,67,68,0.6)"
+          style={[styles.input, { minHeight: 40, backgroundColor: Colors.surfaceContainerLow, borderRadius: 12, paddingHorizontal: 12 }]}
+        />
+        {uipList.slice(0, 6).map((v) => {
+          const done = !!uipDone?.[v.id];
+          return (
+            <TouchableOpacity
+              key={v.id}
+              style={[styles.compassRow, { paddingVertical: 8 }]}
+              onPress={() => setUipDone((prev) => ({ ...(prev || {}), [v.id]: !done }))}
+              activeOpacity={0.8}
+            >
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <T v="labelMd" style={done && { textDecorationLine: 'line-through', color: Colors.onSurfaceVariant }}>{v.vaccineName}</T>
+                <T v="bodySm" color={Colors.onSurfaceVariant}>
+                  {v.dueAgeWeeks === 0 ? 'At birth' : `${v.dueAgeWeeks} weeks`} • Due {formatDayKey(v.dueDayKey, { short: true })}
+                </T>
+              </View>
+              <Icon name={done ? 'check-circle' : 'radio-button-unchecked'} size={20} color={done ? Colors.secondary : Colors.outlineVariant} />
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-function LossSupport() {
+function LossSupport({ profile, updateProfile }) {
   const [mood, setMood] = usePersistentState('heart_mood', null);
   const [note, setNote] = usePersistentState('heart_note', '');
   const [playing, setPlaying] = useState(false);
+  const shieldOn = !!profile?.triggerShield;
 
   return (
     <View style={{ gap: 24 }}>
@@ -270,13 +333,26 @@ function LossSupport() {
             Take all the time you need. Your body and heart are navigating deep waters, and every feeling is welcome here.
           </T>
         </View>
-        <View style={[styles.checkpoint, { padding: 14, borderRadius: 16 }]}>
-          <Icon name="cloud-sync" size={20} color={Colors.tertiary} />
+        <TouchableOpacity
+          style={[styles.checkpoint, { padding: 14, borderRadius: 16 }]}
+          onPress={() => updateProfile?.({ triggerShield: !shieldOn })}
+          activeOpacity={0.85}
+        >
+          <Icon name={shieldOn ? 'verified-user' : 'shield'} size={20} color={Colors.tertiary} />
           <View style={{ flex: 1 }}>
-            <T v="labelMd" style={{ fontFamily: Fonts.medium }}>Trigger Shield Active</T>
-            <T v="bodySm" color={Colors.onSurfaceVariant} style={{ fontSize: 12 }}>Pregnancy milestones, infant metrics, & kick counters muted.</T>
+            <T v="labelMd" style={{ fontFamily: Fonts.medium }}>
+              {shieldOn ? 'Trigger Shield Active' : 'Enable Trigger Shield'}
+            </T>
+            <T v="bodySm" color={Colors.onSurfaceVariant} style={{ fontSize: 12 }}>
+              Hides pregnancy milestones, baby-size cards & kick counters app-wide.
+            </T>
           </View>
-        </View>
+          <Pill
+            label={shieldOn ? 'ON' : 'OFF'}
+            bg={shieldOn ? Colors.tertiaryFixed : Colors.surfaceContainer}
+            color={shieldOn ? Colors.onTertiaryFixed : Colors.onSurfaceVariant}
+          />
+        </TouchableOpacity>
       </View>
 
       <View style={[styles.card, { gap: 16 }]}>

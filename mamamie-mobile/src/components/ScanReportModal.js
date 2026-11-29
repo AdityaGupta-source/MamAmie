@@ -26,7 +26,7 @@ function recognizeTextWithMlKit(imageUri) {
       return Promise.reject(new Error('ML_KIT_UNAVAILABLE'));
     }
     return TextRecognition.recognize(imageUri);
-  } catch (err) {
+  } catch {
     return Promise.reject(new Error('ML_KIT_UNAVAILABLE'));
   }
 }

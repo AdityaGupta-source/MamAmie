@@ -1,6 +1,6 @@
 // Per-day trackers under the calendar: mood, daily checkpoints and weight.
 // Ported from iOS DayMoodTrackerView, DayCheckpointsView and DayWeightTrackerView.
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
 import { Icon, T } from '../../components/ui';
@@ -18,12 +18,13 @@ export function MoodCard({ dayKey }) {
   const active = moodById(entry?.journal?.mood);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(entry?.notes || '');
+  const [prevDayKey, setPrevDayKey] = useState(dayKey);
 
-  useEffect(() => {
+  if (dayKey !== prevDayKey) {
+    setPrevDayKey(dayKey);
     setNote(entry?.notes || '');
     setEditing(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dayKey]);
+  }
 
   return (
     <View style={styles.card}>
@@ -202,11 +203,13 @@ export function WeightSheet({ visible, dayKey, current, onClose }) {
   const journal = useJournal();
   const unit = journal.state.weightUnit;
   const [text, setText] = useState('');
+  const syncKey = `${visible}-${unit}`;
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
 
-  useEffect(() => {
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
     if (visible) setText(current != null ? (unit === 'lbs' ? current * LBS : current).toFixed(1) : '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, unit]);
+  }
 
   const value = parseFloat(text.replace(',', '.'));
   const valid = Number.isFinite(value) && value >= (unit === 'lbs' ? 66 : 30) && value <= (unit === 'lbs' ? 660 : 300);

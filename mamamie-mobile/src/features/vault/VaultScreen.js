@@ -19,6 +19,7 @@ import { useAssistant } from '../../stores/assistantStore';
 import { makeEntry, minutesNow, doseStatusTitle } from '../../models/journal';
 import { toDayKey, formatDayKey } from '../../services/dayKey';
 import { goTab } from '../../services/navigation';
+import { newId } from '../../services/ids';
 
 const TABS = [
   { key: 'reports', label: 'Reports & Docs' },
@@ -86,7 +87,7 @@ export default function VaultScreen() {
     const asset = res.assets[0];
     await handleAddedFile({
       sourceUri: asset.uri,
-      filename: asset.fileName || `scan-${Date.now()}.jpg`,
+      filename: asset.fileName || `${newId('scan')}.jpg`,
       mimeType: asset.mimeType || 'image/jpeg',
       category: tab === 'photos' ? 'photo' : 'report',
     });
@@ -101,7 +102,7 @@ export default function VaultScreen() {
     const asset = res.assets[0];
     await handleAddedFile({
       sourceUri: asset.uri,
-      filename: asset.name || `report-${Date.now()}.pdf`,
+      filename: asset.name || `${newId('report')}.pdf`,
       mimeType: asset.mimeType || 'application/pdf',
       category: 'report',
     });
@@ -115,13 +116,12 @@ export default function VaultScreen() {
     goTab('ask');
   };
 
-  const attachments = vault.state.attachments || [];
   const filteredAttachments = useMemo(
     () =>
-      attachments.filter((a) =>
+      (vault.state.attachments || []).filter((a) =>
         tab === 'photos' ? a.category === 'photo' : a.category !== 'photo'
       ),
-    [attachments, tab]
+    [vault.state.attachments, tab]
   );
 
   const journalReports = useMemo(

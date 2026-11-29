@@ -111,7 +111,10 @@ export default function HomeScreen({ onNavigate, onEditProfile }) {
   const nextCare = nextCareEntry(journal, todayKey);
   const sessions = useSessions();
   const [sheet, setSheet] = useState(null); // 'kicks' | 'contraction' | 'symptom'
-  const tiles = buildTiles(sessions, journal);
+  const triggerShield = !!profile?.triggerShield;
+  const tiles = buildTiles(sessions, journal).filter(
+    (t) => !triggerShield || (t.go !== 'kicks' && t.go !== 'contraction')
+  );
   const { state: hydration, log: logWater } = useHydration();
   const GOAL = hydration.target;
   const [bookmarked, setBookmarked] = usePersistentState('affirmation_saved', false);
@@ -151,7 +154,7 @@ export default function HomeScreen({ onNavigate, onEditProfile }) {
         ))}
       </ScrollView>
 
-      <WeekInsightCard profile={profile} preg={preg} post={post} />
+      {!triggerShield && <WeekInsightCard profile={profile} preg={preg} post={post} />}
 
       {/* Next visit or test from the calendar */}
       {nextCare ? (
@@ -197,7 +200,7 @@ export default function HomeScreen({ onNavigate, onEditProfile }) {
       {routine.enabled && (
         <View>
           <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-            <T v="headlineSm">Today's Care Routine</T>
+            <T v="headlineSm">Today&apos;s Care Routine</T>
             {routine.habits.length > 0 && (
               <T v="labelSm" color={Colors.secondary} style={styles.bold}>{routine.done} of {routine.habits.length} Complete</T>
             )}

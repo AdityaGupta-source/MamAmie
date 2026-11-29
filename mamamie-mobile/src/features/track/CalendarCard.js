@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
 import { Icon, T, Pill } from '../../components/ui';
@@ -14,9 +14,13 @@ export default function CalendarCard({ selectedKey, onSelect, dayCategories, wee
   const todayKey = toDayKey();
   const [view, setView] = useState('week');
   const [anchor, setAnchor] = useState(selectedKey);
+  const [prevSelected, setPrevSelected] = useState(selectedKey);
 
   // Follow the selection when it jumps outside the visible range (e.g. from Upcoming).
-  useEffect(() => setAnchor(selectedKey), [selectedKey]);
+  if (selectedKey !== prevSelected) {
+    setPrevSelected(selectedKey);
+    setAnchor(selectedKey);
+  }
 
   const days = useMemo(() => {
     if (view === 'week') {

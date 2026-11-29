@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Modal, Animated } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
@@ -41,7 +41,7 @@ export default function QuickLogScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [targetOpen, setTargetOpen] = useState(false);
   const [toast, setToast] = useState(null);
-  const toastAnim = useRef(new Animated.Value(0)).current;
+  const [toastAnim] = useState(() => new Animated.Value(0));
 
   const byKind = data.byKind || HYDRATION_DEFAULT.byKind;
   // Entries saved by the old app version have a different shape; skip them.
@@ -233,7 +233,7 @@ export default function QuickLogScreen() {
           <View style={{ flex: 1, gap: 4 }}>
             <T v="headlineSm">OB-GYN Clinical Verification</T>
             <T v="bodyMd" color={Colors.onSurfaceVariant}>
-              "Adequate hydration in Trimester 2 helps mitigate Braxton Hicks contractions and noticeably reduces urinary tract infection risks by sustaining renal clearance."
+              &ldquo;Adequate hydration in Trimester 2 helps mitigate Braxton Hicks contractions and noticeably reduces urinary tract infection risks by sustaining renal clearance.&rdquo;
             </T>
             <T v="labelSm" color={Colors.primary} style={{ marginTop: 4 }}>Dr. Elena Ramos, MD • Maternal-Fetal Medicine</T>
           </View>

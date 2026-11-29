@@ -163,15 +163,16 @@ const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 export function DatePickerSheet({ visible, title, value, minKey, maxKey, onClose, onPick }) {
   const start = fromDayKey(value) || fromDayKey(maxKey && maxKey < toDayKey() ? maxKey : null) || new Date();
   const [cursor, setCursor] = useState({ y: start.getFullYear(), m: start.getMonth() });
+  const [prevVisible, setPrevVisible] = useState(visible);
 
   // Re-anchor each time the sheet opens.
-  React.useEffect(() => {
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) {
       const s = fromDayKey(value) || (maxKey && maxKey < toDayKey() ? fromDayKey(maxKey) : new Date());
       setCursor({ y: s.getFullYear(), m: s.getMonth() });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }
 
   const cells = useMemo(() => {
     const first = new Date(cursor.y, cursor.m, 1);
