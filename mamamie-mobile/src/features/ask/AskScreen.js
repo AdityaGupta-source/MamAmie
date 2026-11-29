@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -7,8 +7,6 @@ import {
   ActivityIndicator,
   Linking,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Colors, Fonts, Radius } from '../../constants/theme';
 import { Icon, T } from '../../components/ui';
@@ -19,6 +17,7 @@ import { pregnancyStatus } from '../../services/pregnancyDating';
 import { toDayKey } from '../../services/dayKey';
 import { emergencyMessageFor } from '../../services/safetyScreening';
 import { askMaternalAssistant, ASK_DISCLAIMER } from '../../services/gemini';
+import { useKeyboardTop } from '../../services/useKeyboard';
 
 function suggestedQuestionsFor(preg, stage) {
   if (stage === 'postpartum') {
@@ -99,6 +98,16 @@ export default function AskScreen() {
   const [sending, setSending] = useState(false);
   const scrollRef = useRef(null);
 
+  // Keep the question box above the keyboard: pad the screen by however much the keyboard covers it.
+  const rootRef = useRef(null);
+  const [rootBottom, setRootBottom] = useState(null);
+  const keyboardTop = useKeyboardTop();
+  const keyboardInset = keyboardTop != null && rootBottom != null ? Math.max(0, rootBottom - keyboardTop) : 0;
+  const measureRoot = () => rootRef.current?.measureInWindow?.((x, y, w, h) => setRootBottom(y + h));
+  useEffect(() => {
+    if (keyboardTop != null) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+  }, [keyboardTop]);
+
   const { profile } = useOnboarding();
   const food = useFood();
   const assistant = useAssistant();
@@ -151,11 +160,7 @@ export default function AskScreen() {
   const messages = assistant.state.messages || [];
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={90}
-    >
+    <View ref={rootRef} onLayout={measureRoot} style={[styles.root, { paddingBottom: keyboardInset }]}>
       {/* Segmented Toggle */}
       <View style={styles.segmentWrap}>
         {[
@@ -288,7 +293,7 @@ export default function AskScreen() {
           </ScrollView>
 
           {/* Bottom Composer */}
-          <View style={styles.composer}>
+          <View style={[styles.composer, keyboardTop != null && { paddingBottom: 10 }]}>
             <TextInput
               style={styles.input}
               placeholder="Ask a pregnancy or postpartum question…"
@@ -309,7 +314,7 @@ export default function AskScreen() {
           </View>
         </>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -407,7 +412,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 96,
+    paddingBottom: 24,
   },
   input: {
     flex: 1,

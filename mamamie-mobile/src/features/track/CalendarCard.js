@@ -45,8 +45,19 @@ export default function CalendarCard({ selectedKey, onSelect, dayCategories, wee
     }
   };
 
-  const a = fromDayKey(view === 'week' ? addDays(mondayOf(anchor), 3) : anchor);
-  const heading = `${MONTHS[a.getMonth()]} ${a.getFullYear()}`;
+  // A week that straddles two months is labelled with both ("Nov – Dec 2026").
+  let heading;
+  if (view === 'week') {
+    const s = fromDayKey(mondayOf(anchor));
+    const e = fromDayKey(addDays(mondayOf(anchor), 6));
+    const short = (d) => MONTHS[d.getMonth()].slice(0, 3);
+    if (s.getMonth() === e.getMonth()) heading = `${MONTHS[s.getMonth()]} ${s.getFullYear()}`;
+    else if (s.getFullYear() === e.getFullYear()) heading = `${short(s)} – ${short(e)} ${e.getFullYear()}`;
+    else heading = `${short(s)} ${s.getFullYear()} – ${short(e)} ${e.getFullYear()}`;
+  } else {
+    const a = fromDayKey(anchor);
+    heading = `${MONTHS[a.getMonth()]} ${a.getFullYear()}`;
+  }
 
   // Legend shows only categories that appear in the visible range.
   const legend = useMemo(() => {
@@ -57,23 +68,24 @@ export default function CalendarCard({ selectedKey, onSelect, dayCategories, wee
 
   return (
     <View style={styles.card}>
-      <View style={[styles.rowBetween, { marginBottom: 8, paddingHorizontal: 4 }]}>
-        <View style={[styles.row6, { flex: 1 }]}>
-          <T v="headlineSm">{heading}</T>
-          {weekPill ? <Pill label={weekPill} bg={Colors.primaryFixed} color={Colors.primary} style={{ paddingVertical: 2, paddingHorizontal: 8 }} /> : null}
-        </View>
+      {/* Two rows so the heading never collides with the controls on narrow phones. */}
+      <View style={[styles.rowBetween, { paddingHorizontal: 4 }]}>
+        <T v="headlineSm" numberOfLines={1} style={{ flex: 1 }}>{heading}</T>
         <View style={styles.row6}>
-          <TouchableOpacity onPress={() => setView(view === 'week' ? 'month' : 'week')} style={styles.viewToggle} accessibilityLabel={view === 'week' ? 'Show month' : 'Show week'}>
-            <Icon name={view === 'week' ? 'calendar-month' : 'view-week'} size={16} color={Colors.primary} />
-            <T v="labelSm" color={Colors.primary} style={{ fontFamily: Fonts.semibold }}>{view === 'week' ? 'Month' : 'Week'}</T>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => shift(-1)} hitSlop={6} accessibilityLabel={view === 'week' ? 'Previous week' : 'Previous month'}>
+          <TouchableOpacity onPress={() => shift(-1)} hitSlop={6} style={styles.navBtn} accessibilityLabel={view === 'week' ? 'Previous week' : 'Previous month'}>
             <Icon name="chevron-left" size={22} color={Colors.onSurfaceVariant} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => shift(1)} hitSlop={6} accessibilityLabel={view === 'week' ? 'Next week' : 'Next month'}>
+          <TouchableOpacity onPress={() => shift(1)} hitSlop={6} style={styles.navBtn} accessibilityLabel={view === 'week' ? 'Next week' : 'Next month'}>
             <Icon name="chevron-right" size={22} color={Colors.onSurfaceVariant} />
           </TouchableOpacity>
         </View>
+      </View>
+      <View style={[styles.rowBetween, { marginTop: 6, marginBottom: 10, paddingHorizontal: 4 }]}>
+        {weekPill ? <Pill label={weekPill} bg={Colors.primaryFixed} color={Colors.primary} style={{ paddingVertical: 2, paddingHorizontal: 8 }} /> : <View />}
+        <TouchableOpacity onPress={() => setView(view === 'week' ? 'month' : 'week')} style={styles.viewToggle} accessibilityLabel={view === 'week' ? 'Show month' : 'Show week'}>
+          <Icon name={view === 'week' ? 'calendar-month' : 'view-week'} size={16} color={Colors.primary} />
+          <T v="labelSm" color={Colors.primary} style={{ fontFamily: Fonts.semibold }}>{view === 'week' ? 'Month view' : 'Week view'}</T>
+        </TouchableOpacity>
       </View>
 
       {view === 'month' && (
@@ -146,6 +158,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dot6: { width: 6, height: 6, borderRadius: 3 },
   dot8: { width: 8, height: 8, borderRadius: 4 },
+  navBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surfaceContainerLow },
   viewToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full, backgroundColor: Colors.primaryFixed },
   weekRow: { flexDirection: 'row', gap: 4 },
   weekDay: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12 },
