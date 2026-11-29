@@ -81,7 +81,7 @@ export function FieldLabel({ children, optional }) {
   );
 }
 
-export function TextField({ label, optional, value, onChangeText, placeholder, multiline, keyboardType, icon, secureTextEntry, autoCapitalize, autoComplete, textContentType }) {
+export function TextField({ label, optional, value, onChangeText, placeholder, multiline, keyboardType, icon, secureTextEntry, autoCapitalize, autoComplete, textContentType, rightIcon, onRightIconPress }) {
   return (
     <View>
       {label ? <FieldLabel optional={optional}>{label}</FieldLabel> : null}
@@ -94,8 +94,17 @@ export function TextField({ label, optional, value, onChangeText, placeholder, m
           placeholderTextColor="rgba(83,67,68,0.6)"
           multiline={multiline}
           keyboardType={keyboardType}
+          secureTextEntry={secureTextEntry}
+          autoCapitalize={autoCapitalize}
+          autoComplete={autoComplete}
+          textContentType={textContentType}
           style={[styles.inputText, multiline && { textAlignVertical: 'top', minHeight: 64 }]}
         />
+        {rightIcon ? (
+          <TouchableOpacity onPress={onRightIconPress} hitSlop={8} accessibilityLabel={secureTextEntry ? 'Show password' : 'Hide password'}>
+            <Icon name={rightIcon} size={20} color={Colors.onSurfaceVariant} />
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );
