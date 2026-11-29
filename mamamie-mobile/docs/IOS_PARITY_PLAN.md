@@ -211,7 +211,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
 - Bundle the three sample meals (spinach dal, salmon quinoa, yogurt berries; images in
   `MamAmie IOS/MamAmie/Assets.xcassets/sample_*`) for demoing without a camera.
 
-### Phase 7 — Ask (iOS: `AssistantView.swift`, `Services/AssistantSafetyScreening.swift`, `Services/AssistantAPIClient.swift`, `Views/AI/MaternalAIView.swift`)
+### Phase 7 — Ask — built 2026-11-30, needs device test (iOS: `AssistantView.swift`, `Services/AssistantSafetyScreening.swift`, `Services/AssistantAPIClient.swift`, `Views/AI/MaternalAIView.swift`)
 - **Safety screen first, on-device**: port `AssistantSafetyScreening.emergencyMessage` exactly (reported vs
   hypothetical phrasing, negation regex, term lists for breathing, chest pain, bleeding, seizure,
   severe abdominal pain, headache + vision, reduced fetal movement, self-harm). On match show the
