@@ -3,7 +3,7 @@ import { View, ScrollView, TouchableOpacity, StyleSheet, Image } from 'react-nat
 import Svg, { Rect, Line, Polyline, Circle } from 'react-native-svg';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
 import { KickCounterCard, ContractionTimerCard } from '../sessions/SessionCards';
-import { Icon, T, Pill } from '../../components/ui';
+import { Icon, T } from '../../components/ui';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { useJournal, timelineFor, upcomingFrom, weightHistory } from '../../stores/journalStore';
 import { pregnancyStatus } from '../../services/pregnancyDating';

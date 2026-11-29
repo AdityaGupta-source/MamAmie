@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors, Fonts } from '../../constants/theme';
 import { Icon, T } from '../../components/ui';
@@ -48,11 +48,12 @@ export default function EntryEditorSheet({ visible, entry, dayKey, preset, onClo
   const journal = useJournal();
   const schedule = entry?.medicationId ? journal.schedulesById[entry.medicationId] : null;
   const [d, setD] = useState(() => draftFrom(entry, dayKey, schedule, preset));
+  const [prevVisible, setPrevVisible] = useState(visible);
 
-  useEffect(() => {
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) setD(draftFrom(entry, dayKey, schedule, preset));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }
 
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
   const cat = d.category;

@@ -200,7 +200,7 @@ export default function HomeScreen({ onNavigate, onEditProfile }) {
       {routine.enabled && (
         <View>
           <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-            <T v="headlineSm">Today's Care Routine</T>
+            <T v="headlineSm">Today&apos;s Care Routine</T>
             {routine.habits.length > 0 && (
               <T v="labelSm" color={Colors.secondary} style={styles.bold}>{routine.done} of {routine.habits.length} Complete</T>
             )}

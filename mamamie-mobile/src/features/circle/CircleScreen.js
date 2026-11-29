@@ -62,6 +62,19 @@ export default function CircleScreen({ amber, setAmber }) {
   );
 }
 
+function FeedBtn({ active, onPress, title, value, status, statusIcon }) {
+  return (
+    <TouchableOpacity style={[styles.feedBtn, active && { backgroundColor: Colors.primaryFixed }]} onPress={onPress} activeOpacity={0.85}>
+      <T v="labelMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ fontFamily: Fonts.medium }}>{title}</T>
+      <T v="headlineMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ marginTop: 2 }}>{value}</T>
+      <View style={[styles.row4, { marginTop: 4 }]}>
+        <Icon name={statusIcon} size={13} color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant} />
+        <T v="labelSm" color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant}>{status}</T>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 function Postpartum({ amber, setAmber, profile }) {
   const post = postpartumStatus(profile, toDayKey());
   const [birthDateInput, setBirthDateInput] = usePersistentState('newborn_birth_date', profile?.childbirthDate || '');
@@ -71,24 +84,31 @@ function Postpartum({ amber, setAmber, profile }) {
   const [diapers, setDiapers] = usePersistentState('diapers', { wet: 5, dirty: 3 });
   const [lochia, setLochia] = usePersistentState('lochia', 'Serosa');
   const [comfort, setComfort] = usePersistentState('comfort', 3);
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     if (!feed.runningSince) return;
-    const id = setInterval(() => tick((n) => n + 1), 1000);
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [feed.runningSince]);
 
   const liveSecs = (side) =>
-    feed[side] + (feed.runningSince && feed.active === side ? Math.floor((Date.now() - feed.runningSince) / 1000) : 0);
+    feed[side] + (feed.runningSince && feed.active === side ? Math.max(0, Math.floor((now - feed.runningSince) / 1000)) : 0);
 
-  const stopRunning = (f) =>
-    f.runningSince ? { ...f, [f.active]: f[f.active] + Math.floor((Date.now() - f.runningSince) / 1000), runningSince: null } : f;
+  const stopRunning = (f, at) =>
+    f.runningSince ? { ...f, [f.active]: f[f.active] + Math.max(0, Math.floor((at - f.runningSince) / 1000)), runningSince: null } : f;
 
-  const toggleTimer = () =>
-    setFeed((f) => (f.runningSince ? stopRunning(f) : f.active === 'bottle' ? { ...f, bottle: f.bottle + 30 } : { ...f, runningSince: Date.now() }));
+  const toggleTimer = () => {
+    const at = Date.now();
+    setNow(at);
+    setFeed((f) => (f.runningSince ? stopRunning(f, at) : f.active === 'bottle' ? { ...f, bottle: f.bottle + 30 } : { ...f, runningSince: at }));
+  };
 
-  const pick = (side) => setFeed((f) => ({ ...stopRunning(f), active: side }));
+  const pick = (side) => {
+    const at = Date.now();
+    setNow(at);
+    setFeed((f) => ({ ...stopRunning(f, at), active: side }));
+  };
 
   const sideLabel = feed.active === 'left' ? 'Left' : 'Right';
   const actionLabel =
@@ -97,20 +117,6 @@ function Postpartum({ amber, setAmber, profile }) {
       : feed.runningSince
         ? `Pause ${sideLabel} Session`
         : `Resume ${sideLabel} Session`;
-
-  const FeedBtn = ({ side, title, value, status, statusIcon }) => {
-    const active = feed.active === side;
-    return (
-      <TouchableOpacity style={[styles.feedBtn, active && { backgroundColor: Colors.primaryFixed }]} onPress={() => pick(side)} activeOpacity={0.85}>
-        <T v="labelMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ fontFamily: Fonts.medium }}>{title}</T>
-        <T v="headlineMd" color={active ? Colors.onPrimaryFixed : Colors.onSurface} style={{ marginTop: 2 }}>{value}</T>
-        <View style={[styles.row4, { marginTop: 4 }]}>
-          <Icon name={statusIcon} size={13} color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant} />
-          <T v="labelSm" color={active ? Colors.onPrimaryFixed : Colors.onSurfaceVariant}>{status}</T>
-        </View>
-      </TouchableOpacity>
-    );
-  };
 
   return (
     <View style={{ gap: 24 }}>
@@ -153,20 +159,22 @@ function Postpartum({ amber, setAmber, profile }) {
         </View>
         <View style={styles.row8}>
           <FeedBtn
-            side="left"
+            active={feed.active === 'left'}
+            onPress={() => pick('left')}
             title="Left Breast"
             value={mmss(liveSecs('left'))}
             status={feed.runningSince && feed.active === 'left' ? 'Running' : feed.active === 'left' ? 'Paused' : 'Logged'}
             statusIcon={feed.runningSince && feed.active === 'left' ? 'timer' : feed.active === 'left' ? 'pause-circle-outline' : 'check'}
           />
           <FeedBtn
-            side="right"
+            active={feed.active === 'right'}
+            onPress={() => pick('right')}
             title="Right Breast"
             value={mmss(liveSecs('right'))}
             status={feed.runningSince && feed.active === 'right' ? 'Running' : feed.active === 'right' ? 'Paused' : 'Logged'}
             statusIcon={feed.runningSince && feed.active === 'right' ? 'timer' : feed.active === 'right' ? 'pause-circle-outline' : 'check'}
           />
-          <FeedBtn side="bottle" title="Bottle Feed" value={`${feed.bottle} ml`} status="Expressed" statusIcon="tune" />
+          <FeedBtn active={feed.active === 'bottle'} onPress={() => pick('bottle')} title="Bottle Feed" value={`${feed.bottle} ml`} status="Expressed" statusIcon="tune" />
         </View>
         <View style={styles.row8}>
           <TouchableOpacity style={styles.mainAction} onPress={toggleTimer} activeOpacity={0.85}>
