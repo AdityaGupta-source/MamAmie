@@ -21,6 +21,11 @@ const SOS_OPTIONS = [
 
 // variant "main": logo + section subtitle + pregnancy pill + SOS + avatar
 // variant "back": back arrow + logo + title + avatar (Quick Log)
+// "Pregnancy · Week 24", "Postpartum · Week 3", "Planning" — the stage and week under the screen title.
+function stageLine(profile) {
+  return stagePillLabel(profile).replace(/ W(\d+)$/, ' · Week $1');
+}
+
 export default function Header({ section, variant = 'main', title, onBack, onProfile }) {
   const { profile } = useOnboarding();
   const [sosOpen, setSosOpen] = useState(false);
@@ -43,28 +48,23 @@ export default function Header({ section, variant = 'main', title, onBack, onPro
             <T v="headlineSm" style={{ marginLeft: 4 }}>{title}</T>
           </View>
         ) : (
-          <View style={styles.row}>
-            <Logo size={32} />
+          <TouchableOpacity style={[styles.row, { gap: 10 }]} onPress={onProfile} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`${title || section}. ${stageLine(profile)}. Open profile`}>
+            <Logo size={40} />
             <View style={{ flexShrink: 1 }}>
-              <T v="headlineSm" numberOfLines={1} style={{ lineHeight: 20 }}>MamAmie</T>
-              <T v="labelSm" numberOfLines={1} color={Colors.onSurfaceVariant}>{section}</T>
+              <T v="headlineSm" numberOfLines={1} style={{ lineHeight: 22 }}>{section === 'Home' ? 'MamAmie' : section}</T>
+              <T v="labelSm" numberOfLines={1} color={Colors.primary} style={styles.semibold}>{stageLine(profile)}</T>
             </View>
-          </View>
+          </TouchableOpacity>
         )}
 
         <View style={styles.row}>
           {variant === 'main' && (
-            <>
-              <TouchableOpacity style={styles.stagePill} activeOpacity={0.8} onPress={onProfile} accessibilityLabel="Your journey stage">
-                <T v="labelSm" numberOfLines={1} color={Colors.primary} style={[styles.semibold, { flexShrink: 1 }]}>{stagePillLabel(profile)}</T>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.sosPill} activeOpacity={0.8} onPress={() => setSosOpen(true)}>
-                <Icon name="emergency" size={14} color={Colors.error} />
-                <T v="labelSm" color={Colors.onErrorContainer} style={styles.semibold}>SOS</T>
-              </TouchableOpacity>
-            </>
+            <TouchableOpacity style={styles.sosBtn} activeOpacity={0.85} onPress={() => setSosOpen(true)} accessibilityRole="button" accessibilityLabel="SOS emergency help">
+              <Icon name="emergency" size={16} color="#fff" />
+              <T v="labelMd" color="#fff" style={styles.semibold}>SOS</T>
+            </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={onProfile} accessibilityLabel="Open profile">
+          <TouchableOpacity onPress={onProfile} accessibilityLabel="Open profile" style={styles.avatarRing}>
             <Image source={avatar} style={styles.avatar} />
           </TouchableOpacity>
         </View>
@@ -114,42 +114,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    gap: 4,
-    backgroundColor: 'rgba(247,249,255,0.92)',
-    shadowColor: '#0f1d29',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 8,
+    backgroundColor: Colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(180,106,114,0.12)',
     zIndex: 10,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   backBtn: { minWidth: 36, minHeight: 44, justifyContent: 'center', marginLeft: -6 },
   semibold: { fontFamily: 'PlusJakartaSans_600SemiBold' },
-  stagePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    minHeight: 40,
-    paddingHorizontal: 10,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHigh,
-    flexShrink: 1,
-  },
-  sosPill: {
+  sosBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    minHeight: 40,
-    paddingHorizontal: 8,
+    height: 36,
+    paddingHorizontal: 12,
     borderRadius: Radius.full,
-    backgroundColor: Colors.errorContainer,
+    backgroundColor: Colors.error,
     flexShrink: 0,
     ...Shadow.sm,
   },
-  avatar: { width: 32, height: 32, borderRadius: 16 },
+  avatarRing: { padding: 2, borderRadius: 22, borderWidth: 2, borderColor: Colors.primaryFixed },
+  avatar: { width: 34, height: 34, borderRadius: 17 },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(15,29,41,0.4)',

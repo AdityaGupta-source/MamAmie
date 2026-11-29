@@ -1,7 +1,7 @@
 import React from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet, Image } from 'react-native';
 import { MaterialIcons, MaterialCommunityIcons } from '@expo/vector-icons';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { Colors, Type, Radius, Shadow } from '../constants/theme';
 
 // Material Symbols names from the Stitch HTML that live in the community set instead.
@@ -72,15 +72,14 @@ export function ProgressRing({ size = 120, stroke = 10, progress = 0.6, color = 
 }
 
 // MamAmie mark, redrawn from the Stitch design (mother silhouette with a sage dot).
+const LOGO = require('../../assets/images/logo.png');
+
+// MamAmie logo (mother bear holding her cub), the same artwork as the iOS app icon.
 export function Logo({ size = 32 }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 40 40">
-      <Circle cx="20" cy="20" r="20" fill={Colors.logoCream} />
-      <Circle cx="20" cy="14" r="6" fill="#f4b6c2" />
-      <Circle cx="20" cy="14" r="3.2" fill="#b46a72" />
-      <Path d="M11 31 C11 21 29 21 29 31" stroke="#b46a72" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <Circle cx="23.5" cy="26" r="2.4" fill="#a8b58a" />
-    </Svg>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#fff', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(180,106,114,0.18)' }}>
+      <Image source={LOGO} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel="MamAmie logo" />
+    </View>
   );
 }
 
