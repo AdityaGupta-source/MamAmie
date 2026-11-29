@@ -5,6 +5,7 @@ import { T, Icon, Logo } from '../../components/ui';
 import { PrimaryButton, TextField } from '../../components/forms';
 import { useAuth } from '../../stores/authStore';
 import { useSync } from '../../stores/syncStore';
+import { useOnboarding } from '../../stores/onboardingStore';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -12,8 +13,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function AuthScreen({ onDone, onClose }) {
   const auth = useAuth();
   const sync = useSync();
+  // Your name is asked once, during onboarding; the account reuses it.
+  const { profile } = useOnboarding();
   const [mode, setMode] = useState('signIn'); // signIn | signUp
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,7 +32,7 @@ export default function AuthScreen({ onDone, onClose }) {
     setBusy(true);
     setError(null);
     try {
-      if (isUp) await auth.signUp(email, password, name);
+      if (isUp) await auth.signUp(email, password, profile?.displayName || undefined);
       else await auth.signIn(email, password);
       // adopt() inside signIn/signUp calls setUser synchronously in the same
       // microtask — React will batch both setRestoring and the auth state
@@ -85,7 +87,6 @@ export default function AuthScreen({ onDone, onClose }) {
         </View>
 
         <View style={{ gap: 14 }}>
-          {isUp && <TextField label="Your name" optional icon="person-outline" value={name} onChangeText={setName} placeholder="What should we call you?" autoComplete="name" />}
           <TextField label="Email" icon="mail-outline" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
           <TextField
             label="Password"

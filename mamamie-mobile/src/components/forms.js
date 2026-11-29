@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, TouchableOpacity, TextInput, StyleSheet, Modal, Pressable } from 'react-native';
+import { View, TouchableOpacity, TextInput, StyleSheet, Modal, Pressable, ScrollView } from 'react-native';
 import { Colors, Fonts, Radius, Shadow } from '../constants/theme';
 import { Icon, T } from './ui';
 import { toDayKey, fromDayKey, formatDayKey, MONTHS } from '../services/dayKey';
@@ -173,11 +173,14 @@ export function DatePickerSheet({ visible, title, value, minKey, maxKey, onClose
   const start = fromDayKey(value) || fromDayKey(maxKey && maxKey < toDayKey() ? maxKey : null) || new Date();
   const [cursor, setCursor] = useState({ y: start.getFullYear(), m: start.getMonth() });
   const [prevVisible, setPrevVisible] = useState(visible);
+  // day = calendar grid; year / month = quick jump, so a date of birth decades back is two taps away.
+  const [mode, setMode] = useState('day');
 
   // Re-anchor each time the sheet opens.
   if (visible !== prevVisible) {
     setPrevVisible(visible);
     if (visible) {
+      setMode('day');
       const s = fromDayKey(value) || (maxKey && maxKey < toDayKey() ? fromDayKey(maxKey) : new Date());
       setCursor({ y: s.getFullYear(), m: s.getMonth() });
     }
@@ -198,6 +201,20 @@ export function DatePickerSheet({ visible, title, value, minKey, maxKey, onClose
   };
   const today = toDayKey();
   const inRange = (k) => (!minKey || k >= minKey) && (!maxKey || k <= maxKey);
+  const thisYear = new Date().getFullYear();
+  const minYear = minKey ? Number(minKey.slice(0, 4)) : thisYear - 100;
+  const maxYear = maxKey ? Number(maxKey.slice(0, 4)) : thisYear + 5;
+  const years = useMemo(() => {
+    const out = [];
+    for (let y = maxYear; y >= minYear; y--) out.push(y);
+    return out;
+  }, [minYear, maxYear]);
+  // A month is selectable if any of its days is in range.
+  const monthOk = (m) => {
+    const first = toDayKey(new Date(cursor.y, m, 1));
+    const last = toDayKey(new Date(cursor.y, m + 1, 0));
+    return (!maxKey || first <= maxKey) && (!minKey || last >= minKey);
+  };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -208,14 +225,72 @@ export function DatePickerSheet({ visible, title, value, minKey, maxKey, onClose
             <TouchableOpacity onPress={onClose} accessibilityLabel="Close"><Icon name="close" size={22} color={Colors.onSurfaceVariant} /></TouchableOpacity>
           </View>
 
-          <View style={styles.monthNav}>
-            <TouchableOpacity style={styles.navBtn} onPress={() => shift(-12)} accessibilityLabel="Previous year"><Icon name="keyboard-double-arrow-left" size={20} color={Colors.primary} /></TouchableOpacity>
-            <TouchableOpacity style={styles.navBtn} onPress={() => shift(-1)} accessibilityLabel="Previous month"><Icon name="chevron-left" size={22} color={Colors.primary} /></TouchableOpacity>
-            <T v="headlineSm" style={{ flex: 1, textAlign: 'center' }}>{MONTHS[cursor.m]} {cursor.y}</T>
-            <TouchableOpacity style={styles.navBtn} onPress={() => shift(1)} accessibilityLabel="Next month"><Icon name="chevron-right" size={22} color={Colors.primary} /></TouchableOpacity>
-            <TouchableOpacity style={styles.navBtn} onPress={() => shift(12)} accessibilityLabel="Next year"><Icon name="keyboard-double-arrow-right" size={20} color={Colors.primary} /></TouchableOpacity>
-          </View>
+          {mode === 'day' ? (
+            <View style={styles.monthNav}>
+              <TouchableOpacity style={styles.navBtn} onPress={() => shift(-12)} accessibilityLabel="Previous year"><Icon name="keyboard-double-arrow-left" size={20} color={Colors.primary} /></TouchableOpacity>
+              <TouchableOpacity style={styles.navBtn} onPress={() => shift(-1)} accessibilityLabel="Previous month"><Icon name="chevron-left" size={22} color={Colors.primary} /></TouchableOpacity>
+              <TouchableOpacity style={styles.titleBtn} onPress={() => setMode('year')} accessibilityRole="button" accessibilityLabel={`${MONTHS[cursor.m]} ${cursor.y}. Choose month and year`}>
+                <T v="headlineSm">{MONTHS[cursor.m]} {cursor.y}</T>
+                <Icon name="arrow-drop-down" size={22} color={Colors.primary} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.navBtn} onPress={() => shift(1)} accessibilityLabel="Next month"><Icon name="chevron-right" size={22} color={Colors.primary} /></TouchableOpacity>
+              <TouchableOpacity style={styles.navBtn} onPress={() => shift(12)} accessibilityLabel="Next year"><Icon name="keyboard-double-arrow-right" size={20} color={Colors.primary} /></TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.monthNav}>
+              {mode === 'month' ? (
+                <TouchableOpacity style={styles.navBtn} onPress={() => setMode('year')} accessibilityLabel="Back to years"><Icon name="chevron-left" size={22} color={Colors.primary} /></TouchableOpacity>
+              ) : (
+                <View style={styles.navBtn} />
+              )}
+              <T v="headlineSm" style={{ flex: 1, textAlign: 'center' }}>{mode === 'year' ? 'Choose a year' : `${cursor.y} \u00b7 choose a month`}</T>
+              <TouchableOpacity style={styles.navBtn} onPress={() => setMode('day')} accessibilityLabel="Back to calendar"><Icon name="calendar-month" size={20} color={Colors.primary} /></TouchableOpacity>
+            </View>
+          )}
 
+          {mode === 'year' ? (
+            <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={styles.pickGrid}>
+              {years.map((y) => {
+                const sel = y === cursor.y;
+                return (
+                  <TouchableOpacity
+                    key={y}
+                    style={[styles.pickItem, { width: '25%' }, sel && styles.pickSel]}
+                    onPress={() => {
+                      setCursor((c) => ({ ...c, y }));
+                      setMode('month');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={String(y)}
+                  >
+                    <T v="labelLg" color={sel ? Colors.onPrimary : Colors.onSurface}>{y}</T>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          ) : mode === 'month' ? (
+            <View style={styles.pickGrid}>
+              {MONTHS.map((name, m) => {
+                const ok = monthOk(m);
+                const sel = m === cursor.m;
+                return (
+                  <TouchableOpacity
+                    key={name}
+                    disabled={!ok}
+                    style={[styles.pickItem, { width: '33.33%' }, sel && styles.pickSel]}
+                    onPress={() => {
+                      setCursor((c) => ({ ...c, m }));
+                      setMode('day');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name} ${cursor.y}`}
+                  >
+                    <T v="labelLg" color={sel ? Colors.onPrimary : ok ? Colors.onSurface : Colors.outlineVariant}>{name.slice(0, 3)}</T>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : (
           <View style={styles.grid}>
             {DOW.map((d, i) => (
               <View key={`h${i}`} style={styles.cell}><T v="labelSm" color={Colors.onSurfaceVariant}>{d}</T></View>
@@ -240,6 +315,7 @@ export function DatePickerSheet({ visible, title, value, minKey, maxKey, onClose
               );
             })}
           </View>
+          )}
         </Pressable>
       </Pressable>
     </Modal>
@@ -315,6 +391,10 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   monthNav: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8, padding: 4, borderRadius: Radius.full, backgroundColor: Colors.surfaceContainerLow },
   navBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  titleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 36, borderRadius: 18 },
+  pickGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  pickItem: { height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
+  pickSel: { backgroundColor: Colors.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, height: 44, alignItems: 'center', justifyContent: 'center' },
   day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },

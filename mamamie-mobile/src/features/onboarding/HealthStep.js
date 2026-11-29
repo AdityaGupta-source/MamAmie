@@ -2,12 +2,15 @@ import React from 'react';
 import { View } from 'react-native';
 import { ChipGroup, TextField } from '../../components/forms';
 import { CONDITION_CHIPS, ALLERGY_CHIPS, MEDICATION_CHIPS, toggleChip } from '../../models/onboarding';
+import ReportScanCard from './ReportScanCard';
 import { StepIntro, SectionCard, InfoPill } from './StepLayout';
 
 export default function HealthStep({ draft, set }) {
   return (
     <View style={{ gap: 20 }}>
       <StepIntro eyebrow="YOUR HEALTH" title="Anything we should keep in mind?" body="Used only to personalise tips and food suggestions. MamAmie never changes your treatment." />
+
+      <ReportScanCard draft={draft} set={set} />
 
       <SectionCard title="Health conditions" icon="monitor-heart">
         <ChipGroup options={CONDITION_CHIPS} value={draft.medicalConditions} onToggle={(k) => set({ medicalConditions: toggleChip(draft.medicalConditions, k) })} />
