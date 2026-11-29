@@ -191,7 +191,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
 - Reliability: retry with backoff, offline indicator, "last synced" line in Profile, first-sign-in merge by `modifiedAt`.
 - Done when: wiping the app and signing in again restores journal, sessions and profile, and a delete on one device disappears on the other.
 
-### Phase 6 — Food scanner (iOS: `Services/MaternalFoodAIService.swift`, `Models/FoodNutritionModels.swift`, `Services/GeminiChatService.swift`, `Food*View.swift`)
+### Phase 6 — Food scanner — built 2026-11-30, needs device test (iOS: `Services/MaternalFoodAIService.swift`, `Models/FoodNutritionModels.swift`, `Services/GeminiChatService.swift`, `Food*View.swift`)
 - Photo via `expo-image-picker` (camera or gallery), or text description.
 - `src/services/gemini.js`: `generateContent` against
   `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`, with the

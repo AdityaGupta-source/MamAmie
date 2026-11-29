@@ -20,6 +20,7 @@ import { SessionsProvider } from '../stores/sessionsStore';
 import { UiProvider } from '../stores/uiStore';
 import { AuthProvider } from '../stores/authStore';
 import { SyncProvider } from '../stores/syncStore';
+import { FoodProvider } from '../stores/foodStore';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -38,6 +39,7 @@ export default function RootLayout() {
         <HydrationProvider>
           <JournalProvider>
           <SessionsProvider>
+          <FoodProvider>
           <UiProvider>
           <AuthProvider>
           <SyncProvider>
@@ -48,6 +50,7 @@ export default function RootLayout() {
           </SyncProvider>
           </AuthProvider>
           </UiProvider>
+          </FoodProvider>
           </SessionsProvider>
           </JournalProvider>
         </HydrationProvider>

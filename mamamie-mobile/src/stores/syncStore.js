@@ -9,6 +9,7 @@ import { useJournal } from './journalStore';
 import { useSessionsStore } from './sessionsStore';
 import { useHydration } from './hydrationStore';
 import { useOnboarding } from './onboardingStore';
+import { useFood } from './foodStore';
 import {
   buildSnapshot,
   byNewestStart,
@@ -32,6 +33,7 @@ export function SyncProvider({ children }) {
   const sessions = useSessionsStore();
   const hydration = useHydration();
   const onboarding = useOnboarding();
+  const food = useFood();
 
   const [persisted, setPersisted] = useState(DEFAULT);
   const [ready, setReady] = useState(false);
@@ -42,7 +44,7 @@ export function SyncProvider({ children }) {
   const live = useRef({});
   const syncNowRef = useRef(null);
   useEffect(() => {
-    live.current = { journal, sessions, hydration, onboarding, persisted, auth };
+    live.current = { journal, sessions, hydration, onboarding, food, persisted, auth };
   });
   const running = useRef(false);
   const again = useRef(false);
@@ -65,11 +67,11 @@ export function SyncProvider({ children }) {
     return next;
   }, []);
 
-  const storesLoaded = journal.loaded && sessions.loaded && hydration.loaded && onboarding.loaded;
+  const storesLoaded = journal.loaded && sessions.loaded && hydration.loaded && onboarding.loaded && food.loaded;
   const active = ready && storesLoaded && auth.isSignedIn && persisted.enabled;
 
   const snapshot = useCallback(() => {
-    const { journal: j, sessions: s, hydration: h, onboarding: o } = live.current;
+    const { journal: j, sessions: s, hydration: h, onboarding: o, food: f } = live.current;
     const js = j.state;
     return buildSnapshot({
       entries: js.entries,
@@ -77,6 +79,7 @@ export function SyncProvider({ children }) {
       doseLogs: js.doseLogs,
       kickSessions: s.state.kickSessions,
       contractions: s.state.contractions,
+      meals: f.state.meals,
       profile: o.profile,
       journalSettings: { habitsEnabled: js.habitsEnabled, habits: js.habits, weightUnit: js.weightUnit, scheduleSignature: js.scheduleSignature },
       checks: js.checks,
@@ -87,7 +90,7 @@ export function SyncProvider({ children }) {
   // Writes accepted remote changes into the stores (one update per store).
   const applyToStores = useCallback((changes) => {
     const g = groupChanges(changes);
-    const { journal: j, sessions: s, hydration: h, onboarding: o } = live.current;
+    const { journal: j, sessions: s, hydration: h, onboarding: o, food: f } = live.current;
     const doc = (id) => (g.documents || []).find((c) => c.id === id && !c.deleted)?.data;
 
     const journalSettings = doc('journalSettings');
@@ -113,6 +116,12 @@ export function SyncProvider({ children }) {
     if (hyd) h.setState(hyd);
     const profile = doc('profile');
     if (profile) o.applyRemoteProfile(profile);
+    if (g.meals) {
+      f.setState((st) => ({
+        ...st,
+        meals: mergeList(st.meals || [], g.meals).slice(0, 300),
+      }));
+    }
   }, []);
 
   const mergeMeta = useCallback(
