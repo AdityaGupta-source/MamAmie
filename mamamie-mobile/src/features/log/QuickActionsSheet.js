@@ -15,6 +15,7 @@ import { DOSE_STATUSES } from '../../models/journal';
 import EntryEditorSheet from '../track/EntryEditorSheet';
 import { WeightSheet } from '../track/DayTrackers';
 import { KickCounterCard, ContractionTimerCard } from '../sessions/SessionCards';
+import FoodScannerModal from '../food/FoodScannerModal';
 
 const ACTIONS = [
   { key: 'water', title: 'Water', sub: 'Hydration log', icon: 'water-drop', bg: Colors.surfaceContainer, fg: Colors.primary },
@@ -28,7 +29,6 @@ const ACTIONS = [
 ];
 
 const EDITOR_PRESETS = {
-  food: { category: 'food' },
   symptom: { category: 'symptom' },
   journal: { category: 'journal' },
   medication: { category: 'medication' },
@@ -95,6 +95,7 @@ export default function QuickActionsSheet({ visible, onClose, onOpenHydration })
       </Sheet>
       <MedicationDoseSheet visible={open === 'dose'} onClose={() => setOpen(null)} onAddMedication={() => setOpen('medication')} />
       <WeightSheet visible={open === 'weight'} dayKey={todayKey} current={lastWeight} onClose={() => setOpen(null)} />
+      <FoodScannerModal visible={open === 'food'} dayKey={todayKey} onClose={() => setOpen(null)} />
       <EntryEditorSheet visible={!!EDITOR_PRESETS[open]} entry={null} preset={EDITOR_PRESETS[open]} dayKey={todayKey} onClose={() => setOpen(null)} />
     </>
   );

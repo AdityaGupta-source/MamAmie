@@ -14,6 +14,7 @@ import { DayTimeline, UpcomingCard, MissedBanner } from './DayTimeline';
 import { MoodCard, CheckpointsCard, DayWeightCard } from './DayTrackers';
 import EntryEditorSheet from './EntryEditorSheet';
 import EntryDetailSheet from './EntryDetailSheet';
+import NutritionDashboard from '../food/NutritionDashboard';
 
 const doctor = require('../../../assets/images/doctor.jpg');
 
@@ -89,6 +90,9 @@ export default function TrackScreen({ onNavigate }) {
 
       {/* Contractions (own tab only) */}
       {mode === 'contractions' && <ContractionTimerCard />}
+
+      {/* Nutrition & Water (Phase 6) */}
+      {mode === 'nutrition' && <NutritionDashboard dayKey={selectedKey} />}
 
       {/* Blood pressure */}
       {show('bp') && (
