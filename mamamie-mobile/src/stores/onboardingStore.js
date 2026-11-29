@@ -36,6 +36,15 @@ export function OnboardingProvider({ children }) {
     AsyncStorage.setItem(KEY, JSON.stringify(remote)).catch(() => {});
   }, []);
 
+  const updateProfile = useCallback((patch) => {
+    setProfile((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
   // Wipes the profile and every other MamAmie key on the device.
   const resetAll = useCallback(async () => {
     try {
@@ -45,7 +54,7 @@ export function OnboardingProvider({ children }) {
     setProfile(null);
   }, []);
 
-  const value = useMemo(() => ({ profile, loaded, isComplete: !!profile?.completedAt, complete, resetAll, applyRemoteProfile }), [profile, loaded, complete, resetAll, applyRemoteProfile]);
+  const value = useMemo(() => ({ profile, loaded, isComplete: !!profile?.completedAt, complete, updateProfile, resetAll, applyRemoteProfile }), [profile, loaded, complete, updateProfile, resetAll, applyRemoteProfile]);
 
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;
 }

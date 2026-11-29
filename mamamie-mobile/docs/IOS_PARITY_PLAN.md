@@ -243,7 +243,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
 - Feeds Track → "Vitals" mode (replace hard-coded 118/76, 78 bpm, sleep, weight).
 - **Backend:** sync only manual readings (add `readings` collection). Demo points are never uploaded.
 
-### Phase 10 — Circle (postpartum, loss, newborn)
+### Phase 10 — Circle (postpartum, loss, newborn) — built 2026-11-30, needs device test
 - UI is already built (`features/circle/CircleScreen.js`). Connect it to profile: default to Postpartum Healing when
   stage is postpartum; day count from childbirthDate.
 - Quiet Loss Support must hide pregnancy milestones, kick counters and baby-size content app-wide
@@ -251,7 +251,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
   Server-sent content (notifications, AI replies) must respect it too.
 - Newborn: profile + India UIP vaccination schedule (port `backend/app/services/vaccination_scheduler.py` from the iOS repo, on-device; mirror it in `backend/` only if the server needs it).
 
-### Phase 11 — Reminders, hardening & release
+### Phase 11 — Reminders, hardening & release — local reminders & lint verified 2026-11-30 (deployment pending)
 - `expo-notifications` local reminders only for types chosen in onboarding; privacy-safe text
   (no symptoms or drug names on the lock screen).
 - **Backend:** deploy (Postgres, long `JWT_SECRET`, `CORS_ORIGINS`, HTTPS only) and point `EXPO_PUBLIC_API_URL` at it; email verification and password reset; backups; health-data privacy review (no record contents in logs, account deletion verified end to end). Remote push notifications only if there is a concrete need.

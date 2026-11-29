@@ -39,6 +39,11 @@ export default function TrackScreen({ onNavigate }) {
   const [selectedKey, setSelectedKey] = useState(todayKey);
   const [editor, setEditor] = useState(null); // { entry, preset } while the editor is open
   const [detailId, setDetailId] = useState(null);
+  const triggerShield = !!profile?.triggerShield;
+  const visibleModes = useMemo(
+    () => (triggerShield ? MODES.filter((m) => m.key !== 'kicks' && m.key !== 'contractions') : MODES),
+    [triggerShield]
+  );
 
   const preg = pregnancyStatus(profile, selectedKey);
   const timeline = useMemo(() => timelineFor(journal, selectedKey), [journal, selectedKey]);
@@ -56,7 +61,7 @@ export default function TrackScreen({ onNavigate }) {
       {/* Mode tabs */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View style={styles.modeBar}>
-          {MODES.map((m) => {
+          {visibleModes.map((m) => {
             const active = m.key === mode;
             return (
               <TouchableOpacity key={m.key} onPress={() => setMode(m.key)} style={[styles.modeTab, active && styles.modeTabActive]} activeOpacity={0.8}>
@@ -72,7 +77,7 @@ export default function TrackScreen({ onNavigate }) {
         selectedKey={selectedKey}
         onSelect={setSelectedKey}
         dayCategories={journal.dayCategories}
-        weekPill={preg ? `Week ${preg.week}` : null}
+        weekPill={triggerShield ? null : preg ? `Week ${preg.week}` : null}
       />
 
       {mode === 'overview' && (
