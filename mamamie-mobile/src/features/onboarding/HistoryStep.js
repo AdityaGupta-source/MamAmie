@@ -2,7 +2,10 @@ import React from 'react';
 import { View } from 'react-native';
 import { ChipGroup, CountStepper, FieldLabel, TextField } from '../../components/forms';
 import { MULTIPLE_TYPES, COMPLICATION_CHIPS, toggleChip } from '../../models/onboarding';
+import ReportScanCard from './ReportScanCard';
 import { StepIntro, SectionCard } from './StepLayout';
+import { T } from '../../components/ui';
+import { Colors } from '../../constants/theme';
 
 const FIRST = [
   { key: 'yes', title: 'Yes, my first' },
@@ -15,6 +18,8 @@ export default function HistoryStep({ draft, set }) {
   return (
     <View style={{ gap: 20 }}>
       <StepIntro eyebrow="PREGNANCY HISTORY" title="A little background" body="Helps us show the right checkups. Skip anything you’d rather not share." />
+
+      <ReportScanCard draft={draft} set={set} />
 
       <SectionCard>
         <View>
@@ -34,7 +39,10 @@ export default function HistoryStep({ draft, set }) {
         )}
         {draft.stage === 'pregnant' && (
           <View>
-            <FieldLabel>How many babies?</FieldLabel>
+            <FieldLabel>Are you expecting one baby, or more?</FieldLabel>
+            <T v="bodySm" color={Colors.onSurfaceVariant} style={{ marginBottom: 8 }}>
+              In this pregnancy. Your scan report usually says. Twins and triplets need extra checkups, so this helps us plan your reminders.
+            </T>
             <ChipGroup single options={MULTIPLE_TYPES} value={draft.multiplePregnancyType} onToggle={(k) => set({ multiplePregnancyType: k })} />
           </View>
         )}

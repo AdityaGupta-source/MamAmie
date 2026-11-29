@@ -82,15 +82,17 @@ function Gate({ fontsLoaded }) {
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.surface } }}>
-      {/* Reachable before onboarding (restore on a new phone) and from Profile. */}
-      <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
-      <Stack.Protected guard={!isComplete}>
+      {/* Explicit redirects: without them a blocked route falls back to the first allowed route in
+          filesystem order, which is "auth" — so the app opened on sign-in and signing in looped back to it. */}
+      <Stack.Protected guard={!isComplete} redirectTo="/">
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={isComplete}>
+      <Stack.Protected guard={isComplete} redirectTo="/onboarding">
         <Stack.Screen name="(main)" />
         <Stack.Screen name="edit-profile" />
       </Stack.Protected>
+      {/* Reachable before onboarding (restore on a new phone) and from Profile. */}
+      <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

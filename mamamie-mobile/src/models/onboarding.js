@@ -23,7 +23,7 @@ export const CARE_STATUSES = [
 ];
 
 export const MULTIPLE_TYPES = [
-  { key: 'single', title: 'Single baby' },
+  { key: 'single', title: 'One baby' },
   { key: 'twins', title: 'Twins' },
   { key: 'multiples', title: 'Triplets or more' },
   { key: 'unsure', title: 'Not sure yet' },

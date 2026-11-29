@@ -5,6 +5,7 @@ import { T, Icon, Logo } from '../../components/ui';
 import { PrimaryButton, TextField } from '../../components/forms';
 import { useAuth } from '../../stores/authStore';
 import { useSync } from '../../stores/syncStore';
+import { useOnboarding } from '../../stores/onboardingStore';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -12,10 +13,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function AuthScreen({ onDone, onClose }) {
   const auth = useAuth();
   const sync = useSync();
+  // Your name is asked once, during onboarding; the account reuses it.
+  const { profile } = useOnboarding();
   const [mode, setMode] = useState('signIn'); // signIn | signUp
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [restoring, setRestoring] = useState(false);
@@ -29,22 +32,29 @@ export default function AuthScreen({ onDone, onClose }) {
     setBusy(true);
     setError(null);
     try {
-      if (isUp) await auth.signUp(email, password, name);
+      if (isUp) await auth.signUp(email, password, profile?.displayName || undefined);
       else await auth.signIn(email, password);
+      // adopt() inside signIn/signUp calls setUser synchronously in the same
+      // microtask — React will batch both setRestoring and the auth state
+      // update together, so isSignedIn will be true when the effect fires.
       submitted.current = true;
       setRestoring(true);
     } catch (e) {
-      setError(e.isNetwork ? 'Can’t reach the MamAmie server. Check your connection and try again.' : e.message);
+      setError(e.isNetwork ? "Can't reach the MamAmie server. Check your connection and try again." : e.message);
     } finally {
       setBusy(false);
     }
   }
 
   // Once the new session is live, pull the account's data, then leave.
+  // syncNow is best-effort: we navigate away regardless of its outcome so a
+  // network hiccup cannot trap the user on the loading screen.
   useEffect(() => {
     if (!submitted.current || !auth.isSignedIn) return;
     let alive = true;
-    sync.syncNow().finally(() => alive && onDone?.());
+    sync.syncNow().catch(() => {}).finally(() => {
+      if (alive) onDone?.();
+    });
     return () => {
       alive = false;
     };
@@ -55,7 +65,7 @@ export default function AuthScreen({ onDone, onClose }) {
     return (
       <View style={[styles.scroll, { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }]}>
         <ActivityIndicator color={Colors.primary} />
-        <T v="headlineSm">{isUp ? 'Setting things up…' : 'Restoring your data…'}</T>
+        <T v="headlineSm">{isUp ? 'Setting things up\u2026' : 'Restoring your data\u2026'}</T>
         <T v="bodySm" color={Colors.onSurfaceVariant}>This only takes a moment.</T>
       </View>
     );
@@ -77,9 +87,20 @@ export default function AuthScreen({ onDone, onClose }) {
         </View>
 
         <View style={{ gap: 14 }}>
-          {isUp && <TextField label="Your name" optional icon="person-outline" value={name} onChangeText={setName} placeholder="What should we call you?" autoComplete="name" />}
           <TextField label="Email" icon="mail-outline" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
-          <TextField label="Password" icon="lock-outline" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoCapitalize="none" autoComplete={isUp ? 'new-password' : 'current-password'} textContentType={isUp ? 'newPassword' : 'password'} />
+          <TextField
+            label="Password"
+            icon="lock-outline"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="At least 8 characters"
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoComplete={isUp ? 'new-password' : 'current-password'}
+            textContentType={isUp ? 'newPassword' : 'password'}
+            rightIcon={showPassword ? 'visibility-off' : 'visibility'}
+            onRightIconPress={() => setShowPassword((v) => !v)}
+          />
         </View>
 
         {error ? (
@@ -89,7 +110,7 @@ export default function AuthScreen({ onDone, onClose }) {
           </View>
         ) : null}
 
-        <PrimaryButton label={busy ? 'Please wait…' : isUp ? 'Create account' : 'Sign in'} icon="arrow-forward" onPress={submit} disabled={!valid || busy} />
+        <PrimaryButton label={busy ? 'Please wait\u2026' : isUp ? 'Create account' : 'Sign in'} icon="arrow-forward" onPress={submit} disabled={!valid || busy} />
 
         <TouchableOpacity onPress={() => { setMode(isUp ? 'signIn' : 'signUp'); setError(null); }} accessibilityRole="button">
           <T v="labelLg" color={Colors.primary} style={{ textAlign: 'center' }}>{isUp ? 'I already have an account' : 'New here? Create an account'}</T>

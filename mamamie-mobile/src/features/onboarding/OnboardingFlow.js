@@ -6,6 +6,7 @@ import { Colors } from '../../constants/theme';
 import { T, Icon, Logo } from '../../components/ui';
 import { PrimaryButton, SecondaryButton } from '../../components/forms';
 import { useOnboarding } from '../../stores/onboardingStore';
+import { useAuth } from '../../stores/authStore';
 import { emptyDraft } from '../../models/onboarding';
 import { validateStep } from './validation';
 import WelcomeStep from './WelcomeStep';
@@ -38,7 +39,11 @@ export default function OnboardingFlow({ mode = 'first', onDone }) {
   const { profile, complete } = useOnboarding();
   const editing = mode === 'edit';
   const [draft, setDraft] = useState(() => (editing && profile ? { ...emptyDraft(), ...profile } : emptyDraft()));
-  const [index, setIndex] = useState(editing ? 0 : -1); // -1 = welcome
+  const [rawIndex, setIndex] = useState(editing ? 0 : -1); // -1 = welcome
+  // Signed in but the account had no profile to restore: the welcome screen's
+  // "I already have an account" would just loop back to sign-in, so start setup instead.
+  const { isSignedIn } = useAuth();
+  const index = rawIndex === -1 && isSignedIn && !editing ? 0 : rawIndex;
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const restored = useRef(editing);
