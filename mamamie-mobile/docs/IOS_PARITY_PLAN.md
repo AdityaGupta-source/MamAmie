@@ -233,7 +233,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
 - "Explain this report" → Ask (Phase 7).
 - Replace Home's "Scan Lab Report" tile target with this screen.
 
-### Phase 9 — Health metrics (iOS: `Views/Health/*`, `Models/Health/*`, `Services/Health/MockHealthDataProvider.swift`)
+### Phase 9 — Health metrics — built 2026-11-30, needs device test (iOS: `Views/Health/*`, `Models/Health/*`, `Services/Health/MockHealthDataProvider.swift`)
 - Metrics: heart rate (+ resting), blood oxygen, blood pressure (sys/dia), sleep, steps, HRV (SDNN),
   wrist temperature. Day / week / month charts with real date axes (react-native-svg), stat cards,
   readings list, broad non-diagnostic pregnancy reference band, medical-safety banner

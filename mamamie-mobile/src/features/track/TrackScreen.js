@@ -15,6 +15,7 @@ import { MoodCard, CheckpointsCard, DayWeightCard } from './DayTrackers';
 import EntryEditorSheet from './EntryEditorSheet';
 import EntryDetailSheet from './EntryDetailSheet';
 import NutritionDashboard from '../food/NutritionDashboard';
+import HealthMetricsDashboard from '../health/HealthMetricsDashboard';
 
 const doctor = require('../../../assets/images/doctor.jpg');
 
@@ -93,6 +94,9 @@ export default function TrackScreen({ onNavigate }) {
 
       {/* Nutrition & Water (Phase 6) */}
       {mode === 'nutrition' && <NutritionDashboard dayKey={selectedKey} />}
+
+      {/* Health Metrics (Phase 9) */}
+      {mode === 'vitals' && <HealthMetricsDashboard dayKey={selectedKey} />}
 
       {/* Blood pressure */}
       {show('bp') && (
@@ -249,7 +253,7 @@ export default function TrackScreen({ onNavigate }) {
 
 const SECTIONS = {
   overview: ['kicks', 'bp', 'sleep', 'doctor', 'quick'],
-  vitals: ['bp', 'weight', 'sleep', 'doctor'],
+  vitals: ['weight', 'doctor'],
   kicks: ['kicks'],
   nutrition: ['weight', 'quick'],
   contractions: [],
