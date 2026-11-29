@@ -236,3 +236,93 @@ export async function analyzeFoodMeal({ imageBase64, mimeType = 'image/jpeg', de
   // 3. Offline rule-based estimate
   return buildRuleBasedFoodAnalysis({ description, dietaryPreference, sampleId });
 }
+
+export const ASK_DISCLAIMER =
+  'Note: This information is for educational maternal support only and is not a medical diagnosis. Please consult your OB-GYN or midwife for personal medical advice.';
+
+export async function askMaternalAssistant({ messages, contextSnapshot }) {
+  const recentTurns = (messages || []).slice(-10).map((m) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    text: m.text,
+  }));
+
+  // 1. Prefer authenticated backend so API keys remain server-side
+  if (await hasTokens()) {
+    try {
+      const res = await api.post('/ai/chat', {
+        messages: recentTurns,
+        ...(contextSnapshot ? { contextSnapshot } : {}),
+      });
+      if (res?.reply) return res;
+    } catch {
+      // Offline or server unavailable -> fall through
+    }
+  }
+
+  // 2. Direct Gemini key fallback (demo mode)
+  const key = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
+  if (key) {
+    const contextLines = [];
+    if (contextSnapshot?.stage) contextLines.push(`Stage: ${contextSnapshot.stage}`);
+    if (contextSnapshot?.gestationalWeek != null) contextLines.push(`Week: ${contextSnapshot.gestationalWeek}`);
+    if (contextSnapshot?.trimester != null) contextLines.push(`Trimester: ${contextSnapshot.trimester}`);
+    if (contextSnapshot?.dietaryPreference) contextLines.push(`Diet: ${contextSnapshot.dietaryPreference}`);
+    if (contextSnapshot?.todayCalories != null) contextLines.push(`Today logged nutrition: ${Math.round(contextSnapshot.todayCalories)} kcal`);
+    if (contextSnapshot?.triggerShield) contextLines.push('Trigger Shield is ON: avoid pregnancy milestones, baby-size comparisons, or fetal kick prompts.');
+
+    const systemInstruction = [
+      'You are MamAmie, a warm, calm, evidence-grounded maternal wellness companion.',
+      'Never diagnose, prescribe, or calculate medication doses.',
+      'If the user describes red-flag symptoms (severe bleeding, chest pain, trouble breathing, vision changes with severe headache, reduced fetal movement, or self-harm), urge immediate emergency medical care (112 / OB triage).',
+      contextLines.length ? `User context: ${contextLines.join(' | ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const contents = recentTurns.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.text }],
+    }));
+
+    for (const model of CANDIDATE_MODELS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              contents,
+            }),
+            signal: controller.signal,
+          }
+        );
+        if (res.status === 429 || res.status === 503) continue;
+        if (!res.ok) break;
+        const json = await res.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          return {
+            source: 'ai',
+            reply: `${text.trim()}\n\n${ASK_DISCLAIMER}`,
+            disclaimer: ASK_DISCLAIMER,
+          };
+        }
+      } catch {
+        // Fall through
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  // 3. Offline fallback
+  return {
+    source: 'offline',
+    reply: `I am currently offline or unable to reach the assistant service. If you have any urgent symptoms (bleeding, severe headache with vision changes, chest pain, trouble breathing, or reduced baby movement), please contact your OB-GYN, midwife, or emergency services (112) right away.\n\n${ASK_DISCLAIMER}`,
+    disclaimer: ASK_DISCLAIMER,
+  };
+}

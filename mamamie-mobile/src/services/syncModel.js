@@ -5,7 +5,7 @@
 // Anything new or changed is pushed; anything that vanished becomes a tombstone.
 
 // Records that live in lists, and the singleton documents. Must match backend COLLECTIONS.
-export const LIST_COLLECTIONS = ['entries', 'medicationSchedules', 'doseLogs', 'kickSessions', 'contractions', 'meals'];
+export const LIST_COLLECTIONS = ['entries', 'medicationSchedules', 'doseLogs', 'kickSessions', 'contractions', 'meals', 'readings'];
 export const DOC_IDS = { profile: 'profile', journalSettings: 'journalSettings', checks: 'checks', hydration: 'hydration' };
 
 export const keyOf = (collection, id) => `${collection}/${id}`;

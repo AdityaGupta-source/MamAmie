@@ -211,7 +211,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
 - Bundle the three sample meals (spinach dal, salmon quinoa, yogurt berries; images in
   `MamAmie IOS/MamAmie/Assets.xcassets/sample_*`) for demoing without a camera.
 
-### Phase 7 — Ask (iOS: `AssistantView.swift`, `Services/AssistantSafetyScreening.swift`, `Services/AssistantAPIClient.swift`, `Views/AI/MaternalAIView.swift`)
+### Phase 7 — Ask — built 2026-11-30, needs device test (iOS: `AssistantView.swift`, `Services/AssistantSafetyScreening.swift`, `Services/AssistantAPIClient.swift`, `Views/AI/MaternalAIView.swift`)
 - **Safety screen first, on-device**: port `AssistantSafetyScreening.emergencyMessage` exactly (reported vs
   hypothetical phrasing, negation regex, term lists for breathing, chest pain, bleeding, seizure,
   severe abdominal pain, headache + vision, reduced fetal movement, self-harm). On match show the
@@ -224,7 +224,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
   text from `MaternalAIView.swift`.
 - Optional later: the iOS backend's grounded RAG endpoints (`/ai-assistant/query`, `/triage`, `/reports/explain`) are a reference for citations; reimplement in `backend/` rather than depending on the iOS deployment.
 
-### Phase 8 — Vault
+### Phase 8 — Vault — built 2026-11-30, needs device test
 - List of tests/reports, photos and attachments from the journal plus standalone documents.
 - Add via `expo-image-picker` / `expo-document-picker`; copy into
   `FileSystem.documentDirectory + 'vault/'` and reference by attachment id (never by original URI).
@@ -233,7 +233,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
 - "Explain this report" → Ask (Phase 7).
 - Replace Home's "Scan Lab Report" tile target with this screen.
 
-### Phase 9 — Health metrics (iOS: `Views/Health/*`, `Models/Health/*`, `Services/Health/MockHealthDataProvider.swift`)
+### Phase 9 — Health metrics — built 2026-11-30, needs device test (iOS: `Views/Health/*`, `Models/Health/*`, `Services/Health/MockHealthDataProvider.swift`)
 - Metrics: heart rate (+ resting), blood oxygen, blood pressure (sys/dia), sleep, steps, HRV (SDNN),
   wrist temperature. Day / week / month charts with real date axes (react-native-svg), stat cards,
   readings list, broad non-diagnostic pregnancy reference band, medical-safety banner
