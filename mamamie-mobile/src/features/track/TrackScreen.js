@@ -16,6 +16,7 @@ import EntryEditorSheet from './EntryEditorSheet';
 import EntryDetailSheet from './EntryDetailSheet';
 import NutritionDashboard from '../food/NutritionDashboard';
 import HealthMetricsDashboard from '../health/HealthMetricsDashboard';
+import ExercisePlanCard from '../exercise/ExercisePlanCard';
 
 const doctor = require('../../../assets/images/doctor.jpg');
 
@@ -24,6 +25,7 @@ const MODES = [
   { key: 'vitals', label: 'Vitals' },
   { key: 'kicks', label: 'Fetal Movement', live: true },
   { key: 'nutrition', label: 'Nutrition & Water' },
+  { key: 'exercise', label: 'Exercise' },
   { key: 'contractions', label: 'Contractions' },
 ];
 
@@ -32,6 +34,7 @@ const BP_WEEK = [116, 114, 117, 115, 119, 120, 118];
 
 export default function TrackScreen({ onNavigate }) {
   const [mode, setMode] = useState('overview');
+  const [bpInfoOpen, setBpInfoOpen] = useState(false);
 
   const { profile } = useOnboarding();
   const journal = useJournal();
@@ -100,6 +103,9 @@ export default function TrackScreen({ onNavigate }) {
       {/* Nutrition & Water (Phase 6) */}
       {mode === 'nutrition' && <NutritionDashboard dayKey={selectedKey} />}
 
+      {/* Personalised movement plan */}
+      {mode === 'exercise' && <ExercisePlanCard />}
+
       {/* Health Metrics (Phase 9) */}
       {mode === 'vitals' && <HealthMetricsDashboard dayKey={selectedKey} />}
 
@@ -114,8 +120,18 @@ export default function TrackScreen({ onNavigate }) {
               </View>
               <T v="bodySm" color={Colors.onSurfaceVariant}>Last checked 2h ago • Sitting rest position</T>
             </View>
-            <View style={styles.infoBtn}><Icon name="info-outline" size={18} color={Colors.onSurfaceVariant} /></View>
+            <TouchableOpacity
+              style={[styles.infoBtn, bpInfoOpen && { backgroundColor: Colors.primaryFixed }]}
+              onPress={() => setBpInfoOpen((v) => !v)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="About blood pressure in pregnancy"
+              accessibilityState={{ expanded: bpInfoOpen }}
+            >
+              <Icon name={bpInfoOpen ? 'close' : 'info-outline'} size={18} color={bpInfoOpen ? Colors.primary : Colors.onSurfaceVariant} />
+            </TouchableOpacity>
           </View>
+          {bpInfoOpen && <BpInfo />}
           <View style={styles.row8}>
             <View style={styles.metric}>
               <T v="labelSm" color={Colors.onSurfaceVariant}>Systolic / Diastolic</T>
@@ -256,6 +272,29 @@ export default function TrackScreen({ onNavigate }) {
   );
 }
 
+// Plain-language guide shown from the blood pressure card's info button.
+const BP_INFO = [
+  ['What the numbers mean', 'The top number (systolic) is the pressure when your heart beats; the bottom (diastolic) is between beats. Heart rate is beats per minute.'],
+  ['Healthy in pregnancy', 'Below 140/90 is the usual target. Many people sit around 110–120 over 70–80. A resting heart rate 10–20 beats higher than before pregnancy is common.'],
+  ['How to measure', 'Sit for 5 minutes with your back supported and feet flat, arm at heart level. No caffeine or exercise for 30 minutes before. Measure at the same time each day.'],
+  ['Call your doctor', '140/90 or higher on two readings 15 minutes apart, or a sudden rise from your usual numbers.'],
+  ['Get urgent help (112)', '160/110 or higher, or any high reading with a bad headache, blurred vision, pain under the ribs or sudden swelling of the face or hands.'],
+];
+
+function BpInfo() {
+  return (
+    <View style={styles.bpInfo}>
+      {BP_INFO.map(([title, body], i) => (
+        <View key={title} style={{ gap: 2 }}>
+          <T v="labelLg" color={i === BP_INFO.length - 1 ? Colors.error : Colors.onSurface} style={{ fontFamily: Fonts.semibold }}>{title}</T>
+          <T v="bodySm" color={Colors.onSurfaceVariant}>{body}</T>
+        </View>
+      ))}
+      <T v="labelSm" color={Colors.onSurfaceVariant}>General guidance, not a diagnosis. Your doctor may set different targets for you.</T>
+    </View>
+  );
+}
+
 const SECTIONS = {
   overview: ['kicks', 'bp', 'sleep', 'doctor', 'quick'],
   vitals: ['weight', 'doctor'],
@@ -355,6 +394,7 @@ const styles = StyleSheet.create({
   weekDay: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12 },
   weekDayToday: { backgroundColor: Colors.primary, transform: [{ scale: 1.05 }], ...Shadow.sm },
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, paddingTop: 12 },
+  bpInfo: { gap: 10, padding: 14, borderRadius: 16, backgroundColor: Colors.surfaceContainerLow },
   infoBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: Colors.surfaceContainer, alignItems: 'center', justifyContent: 'center' },
   metric: { flex: 1, padding: 8, borderRadius: 16, backgroundColor: Colors.surfaceContainerLow },
   chart: { height: 112, borderRadius: 16, backgroundColor: Colors.surfaceContainerLow, padding: 8, justifyContent: 'center' },

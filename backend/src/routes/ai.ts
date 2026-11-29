@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { callGemini, type GeminiContent, type GeminiPart } from '../lib/gemini.js';
+import type { GeminiContent, GeminiPart } from '../lib/gemini.js';
+import { callLLM, parseJsonReply } from '../lib/llm.js';
+import { exerciseRoutes } from './exercise.js';
 import { config } from '../config.js';
 
 const FOOD_ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -130,29 +132,30 @@ export const aiRoutes: FastifyPluginAsync = async (app) => {
       parts.push({ inlineData: { mimeType: body.mimeType, data: body.imageBase64 } });
     }
 
-    const raw = await callGemini({
+    const raw = await callLLM({
       systemInstruction:
         'You are a maternal nutrition assistant. Estimate macro and pregnancy micronutrients accurately and conservatively. Respect dietary preferences. Output valid JSON only.',
       contents: [{ role: 'user', parts }],
-      responseMimeType: 'application/json',
+      json: true,
+      temperature: 0.2,
     });
 
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Record<string, unknown>;
-        return {
-          source: 'ai' as const,
-          ...parsed,
-          rdaTargets: PREGNANCY_RDA,
-          disclaimer: 'Estimate — please review before saving.',
-        };
-      } catch {
-        // Fall through to deterministic estimate if model output wasn't valid JSON
-      }
+    const parsed = raw ? parseJsonReply(raw.text) : null;
+    if (parsed) {
+      return {
+        source: 'ai' as const,
+        provider: raw!.provider,
+        ...parsed,
+        rdaTargets: PREGNANCY_RDA,
+        disclaimer: 'Estimate — please review before saving.',
+      };
     }
+    // Otherwise fall through to the deterministic estimate.
 
     return buildFallbackNutrition(body.description, body.dietaryPreference);
   });
+
+  await app.register(exerciseRoutes);
 
   // Phase 7: Ask Maternal Assistant (never stores or logs chat text on the server).
   app.post('/ai/chat', aiRateLimit, async (req) => {
@@ -183,11 +186,8 @@ export const aiRoutes: FastifyPluginAsync = async (app) => {
       parts: [{ text: m.text }],
     }));
 
-    const reply = await callGemini({
-      systemInstruction,
-      contents,
-      responseMimeType: 'text/plain',
-    });
+    const result = await callLLM({ systemInstruction, contents });
+    const reply = result?.text ?? null;
 
     const bodyText =
       reply?.trim() ||
@@ -195,6 +195,7 @@ export const aiRoutes: FastifyPluginAsync = async (app) => {
 
     return {
       source: reply ? ('ai' as const) : ('fallback' as const),
+      ...(result ? { provider: result.provider } : {}),
       reply: `${bodyText}\n\n${NOT_A_DIAGNOSIS_DISCLAIMER}`,
       disclaimer: NOT_A_DIAGNOSIS_DISCLAIMER,
     };

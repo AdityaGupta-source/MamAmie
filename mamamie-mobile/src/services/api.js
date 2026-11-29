@@ -128,4 +128,10 @@ export const api = {
   deleteAccount: () => request('/me', { method: 'DELETE' }),
   syncPull: (since) => request(`/sync/pull?since=${since}`),
   syncPush: (changes) => request('/sync/push', { method: 'POST', body: { changes } }),
+  exercisePlan: (context) => request('/ai/exercise-plan', { method: 'POST', body: context }),
+  // Generic helpers used by the AI, food and vault features (these were called but never defined,
+  // so those requests always failed and fell back to offline answers).
+  get: (path) => request(path),
+  post: (path, body) => request(path, { method: 'POST', body }),
+  del: (path) => request(path, { method: 'DELETE' }),
 };
