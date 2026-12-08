@@ -6,6 +6,7 @@ import { PrimaryButton, TextField } from '../../components/forms';
 import { useAuth } from '../../stores/authStore';
 import { useSync } from '../../stores/syncStore';
 import { useOnboarding } from '../../stores/onboardingStore';
+import { useScreenSize } from '../../components/layout';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -13,6 +14,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function AuthScreen({ onDone, onClose }) {
   const auth = useAuth();
   const sync = useSync();
+  const wide = useScreenSize() !== 'phone';
   // Your name is asked once, during onboarding; the account reuses it.
   const { profile } = useOnboarding();
   const [mode, setMode] = useState('signIn'); // signIn | signUp
@@ -21,6 +23,7 @@ export default function AuthScreen({ onDone, onClose }) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
   const [restoring, setRestoring] = useState(false);
   const submitted = useRef(false);
 
@@ -31,12 +34,19 @@ export default function AuthScreen({ onDone, onClose }) {
     if (!valid || busy) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      if (isUp) await auth.signUp(email, password, profile?.displayName || undefined);
-      else await auth.signIn(email, password);
-      // adopt() inside signIn/signUp calls setUser synchronously in the same
-      // microtask — React will batch both setRestoring and the auth state
-      // update together, so isSignedIn will be true when the effect fires.
+      if (isUp) {
+        const res = await auth.signUp(email, password, profile?.displayName || undefined);
+        if (res.needsConfirmation) {
+          setMode('signIn');
+          setPassword('');
+          setNotice('Check your email and open the confirmation link, then sign in here.');
+          return;
+        }
+      } else {
+        await auth.signIn(email, password);
+      }
       submitted.current = true;
       setRestoring(true);
     } catch (e) {
@@ -72,8 +82,8 @@ export default function AuthScreen({ onDone, onClose }) {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <KeyboardAvoidingView style={[{ flex: 1 }, wide && styles.backdrop]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={[styles.scroll, wide && styles.card]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <TouchableOpacity onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
           <Icon name="close" size={22} color={Colors.onSurfaceVariant} />
         </TouchableOpacity>
@@ -110,6 +120,13 @@ export default function AuthScreen({ onDone, onClose }) {
           </View>
         ) : null}
 
+        {notice ? (
+          <View style={styles.privacy}>
+            <Icon name="mark-email-read" size={18} color={Colors.onSecondaryContainer} />
+            <T v="bodySm" color={Colors.onSecondaryContainer} style={{ flex: 1 }}>{notice}</T>
+          </View>
+        ) : null}
+
         <PrimaryButton label={busy ? 'Please wait\u2026' : isUp ? 'Create account' : 'Sign in'} icon="arrow-forward" onPress={submit} disabled={!valid || busy} />
 
         <TouchableOpacity onPress={() => { setMode(isUp ? 'signIn' : 'signUp'); setError(null); }} accessibilityRole="button">
@@ -129,6 +146,22 @@ export default function AuthScreen({ onDone, onClose }) {
 
 const styles = StyleSheet.create({
   scroll: { padding: 20, paddingTop: 12, paddingBottom: 40, gap: 20 },
+  // Wide screens: a sign-in card in the middle of the page.
+  backdrop: { backgroundColor: Colors.surfaceContainerLow },
+  card: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    marginVertical: 48,
+    padding: 32,
+    paddingTop: 20,
+    borderRadius: 32,
+    backgroundColor: Colors.surfaceContainerLowest,
+    shadowColor: '#4d1f28',
+    shadowOffset: { width: 0, height: 24 },
+    shadowOpacity: 0.12,
+    shadowRadius: 48,
+  },
   close: { alignSelf: 'flex-end', width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surfaceContainerLow },
   error: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, backgroundColor: Colors.errorContainer },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, backgroundColor: 'rgba(216,229,183,0.6)' },

@@ -21,7 +21,11 @@
         "android.permission.health.READ_BLOOD_PRESSURE",
         "android.permission.health.READ_OXYGEN_SATURATION",
         "android.permission.health.READ_SLEEP",
-        "android.permission.health.READ_WEIGHT"
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
@@ -59,12 +63,25 @@
         {
           "android": {
             "minSdkVersion": 26,
-            "compileSdkVersion": 36,
+            "compileSdkVersion": 37,
             "targetSdkVersion": 36
           }
         }
-      ]
+      ],
+      "expo-audio",
+      "expo-asset"
     ],
-    "scheme": "mamamie"
+    "scheme": "mamamie",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "cd59194f-d0e2-4bd6-9c9f-0a243354e20b"
+      }
+    },
+    "owner": "senpaiaditya21"
   }
 }

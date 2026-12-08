@@ -83,6 +83,16 @@ export function Logo({ size = 32 }) {
   );
 }
 
+// The user's initial in a soft circle. Neutral for every stage (no stock photo of a pregnancy).
+export function Avatar({ name, size = 36 }) {
+  const initial = (name || '').trim().charAt(0).toUpperCase() || 'M';
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: Colors.primaryFixed, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={[Type.labelLg, { color: Colors.primary, fontSize: Math.round(size * 0.42), lineHeight: Math.round(size * 0.5) }]}>{initial}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,

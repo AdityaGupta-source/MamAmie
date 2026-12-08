@@ -80,6 +80,7 @@ export function stagePillLabel(profile) {
     const pp = postpartumStatus(profile);
     return pp ? `Postpartum W${pp.week}` : 'Postpartum';
   }
+  if (profile.stage === 'loss') return 'Gentle recovery';
   return 'Planning';
 }
 

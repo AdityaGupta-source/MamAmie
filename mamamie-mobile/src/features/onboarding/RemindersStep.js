@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Switch } from 'react-native';
+import { View, Switch, Platform } from 'react-native';
 import { Colors } from '../../constants/theme';
 import { T, Icon } from '../../components/ui';
-import { REMINDERS } from '../../models/onboarding';
+import { REMINDERS, forStage } from '../../models/onboarding';
 import { StepIntro, SectionCard, InfoPill } from './StepLayout';
 
 export default function RemindersStep({ draft, set }) {
@@ -17,7 +17,7 @@ export default function RemindersStep({ draft, set }) {
     <View style={{ gap: 20 }}>
       <StepIntro eyebrow="CARE & REMINDERS" title="Which nudges would help?" body="Gentle, private reminders. Nothing sensitive appears on your lock screen." />
       <SectionCard>
-        {REMINDERS.map((r) => {
+        {forStage(REMINDERS, draft.stage, (r) => r.key).map((r) => {
           const on = draft.selectedReminders.includes(r.key);
           return (
             <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -39,7 +39,7 @@ export default function RemindersStep({ draft, set }) {
           );
         })}
       </SectionCard>
-      <InfoPill icon="notifications-none" text="You can fine-tune or turn these off anytime from your profile." />
+      <InfoPill icon="notifications-none" text={Platform.OS === 'web' ? 'Browsers can’t send these reminders. Your choices apply in the Android app.' : 'You can fine-tune or turn these off anytime from your profile.'} />
     </View>
   );
 }

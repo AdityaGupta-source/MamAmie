@@ -2,7 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors } from '../../constants/theme';
 import { T, Icon } from '../../components/ui';
-import { STAGES, DIETS, REMINDERS, CARE_STATUSES } from '../../models/onboarding';
+import { STAGES, DIETS, REMINDERS, CARE_STATUSES, TRYING_DURATIONS, DELIVERY_TYPES, FEEDING_METHODS } from '../../models/onboarding';
 import { pregnancyStatus, postpartumStatus, TRIMESTER_NAMES } from '../../services/pregnancyDating';
 import { formatDayKey, toDayKey } from '../../services/dayKey';
 import { StepIntro, SectionCard } from './StepLayout';
@@ -19,11 +19,13 @@ function journeyLine(d) {
     const pp = postpartumStatus(d);
     return pp ? `Postpartum · week ${pp.week} since birth` : 'Postpartum';
   }
+  if (d.stage === 'loss') return d.lossDate ? `After a loss · ${formatDayKey(d.lossDate, { short: true })}` : 'After a loss';
   return d.trackCycle ? 'Planning · cycle tracking on' : 'Planning a pregnancy';
 }
 
-export default function SummaryStep({ draft, set, goTo }) {
-  const rows = [
+export default function SummaryStep({ draft, set, goTo, steps = [] }) {
+  const title = (list, key) => list.find((x) => x.key === key)?.title;
+  const all = [
     { step: 'about', icon: 'person-outline', label: 'You', value: draft.displayName ? draft.displayName : 'Name not added' },
     { step: 'journey', icon: STAGES.find((s) => s.key === draft.stage)?.icon || 'favorite', label: 'Journey', value: journeyLine(draft) },
     { step: 'journey', icon: 'medical-services', label: 'Care', value: CARE_STATUSES.find((c) => c.key === draft.clinicalCareStatus)?.title },
@@ -33,6 +35,15 @@ export default function SummaryStep({ draft, set, goTo }) {
     { step: 'lifestyle', icon: 'spa', label: 'Habits', value: list(draft.lifestyleTrackingPriorities) },
     { step: 'reminders', icon: 'notifications-active', label: 'Reminders', value: list(REMINDERS.filter((r) => draft.selectedReminders.includes(r.key)).map((r) => r.title)) },
   ];
+  if (draft.stage === 'planning') {
+    all.splice(2, 0, { step: 'details', icon: 'auto-awesome', label: 'Trying to conceive', value: title(TRYING_DURATIONS, draft.tryingDuration) || 'Not shared' });
+  } else if (draft.stage === 'postpartum') {
+    all.splice(2, 0, { step: 'details', icon: 'child-friendly', label: 'Birth & feeding', value: [title(DELIVERY_TYPES, draft.deliveryType), title(FEEDING_METHODS, draft.feedingMethod)].filter(Boolean).join(' · ') || 'Not shared' });
+  } else if (draft.stage === 'loss') {
+    all.splice(2, 0, { step: 'details', icon: 'favorite-border', label: 'What would help', value: list(draft.supportNeeds) });
+  }
+  // Only rows for steps this stage actually has.
+  const rows = all.filter((r) => !steps.length || steps.includes(r.step));
   const agreed = !!draft.privacyAcknowledgedAt;
 
   return (

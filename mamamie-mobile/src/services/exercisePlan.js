@@ -57,7 +57,7 @@ export function buildExerciseContext({ profile, entries = [], readings = [], wea
     gestationalWeek: preg?.week ?? null,
     trimester: preg?.trimester ?? null,
     postpartumWeek: pp?.week ?? null,
-    deliveryType: 'unknown',
+    deliveryType: ['vaginal', 'cSection'].includes(profile?.deliveryType) ? profile.deliveryType : profile?.deliveryType === 'assisted' ? 'vaginal' : 'unknown',
     multiplePregnancyType: profile?.multiplePregnancyType || null,
     conditions: clean(profile?.medicalConditions).slice(0, 20),
     complications: clean(profile?.previousComplications).slice(0, 20),

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { ChoiceCard, ChipGroup, FieldLabel, TextField } from '../../components/forms';
-import { DIETS, MEAL_TRACKING, LIFESTYLE_OPTIONS, toggleChip } from '../../models/onboarding';
+import { DIETS, MEAL_TRACKING, LIFESTYLE_OPTIONS, forStage, toggleChip } from '../../models/onboarding';
 import { StepIntro, SectionCard } from './StepLayout';
 
 export default function LifestyleStep({ draft, set }) {
@@ -32,7 +32,7 @@ export default function LifestyleStep({ draft, set }) {
       </SectionCard>
 
       <SectionCard title="Habits to support" subtitle="We’ll add these to your daily care routine." icon="spa">
-        <ChipGroup options={LIFESTYLE_OPTIONS} value={draft.lifestyleTrackingPriorities} onToggle={(k) => set({ lifestyleTrackingPriorities: toggleChip(draft.lifestyleTrackingPriorities, k) })} />
+        <ChipGroup options={forStage(LIFESTYLE_OPTIONS, draft.stage)} value={draft.lifestyleTrackingPriorities} onToggle={(k) => set({ lifestyleTrackingPriorities: toggleChip(draft.lifestyleTrackingPriorities, k) })} />
       </SectionCard>
     </View>
   );

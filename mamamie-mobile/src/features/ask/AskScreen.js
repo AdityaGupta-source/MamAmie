@@ -8,6 +8,7 @@ import {
   Linking,
   StyleSheet,
 } from 'react-native';
+import { useScreenSize } from '../../components/layout';
 import { Colors, Fonts, Radius } from '../../constants/theme';
 import { Icon, T } from '../../components/ui';
 import { useOnboarding } from '../../stores/onboardingStore';
@@ -18,8 +19,23 @@ import { toDayKey } from '../../services/dayKey';
 import { emergencyMessageFor } from '../../services/safetyScreening';
 import { askMaternalAssistant, ASK_DISCLAIMER } from '../../services/gemini';
 import { useKeyboardTop } from '../../services/useKeyboard';
+import { isShielded, stageOf } from '../../models/stages';
 
 function suggestedQuestionsFor(preg, stage) {
+  if (stage === 'planning') {
+    return [
+      'How long before trying should I start folic acid?',
+      'Which tests should I have before trying to conceive?',
+      'How can I work out my fertile window?',
+    ];
+  }
+  if (stage === 'loss') {
+    return [
+      'What is normal bleeding after a miscarriage, and when should I worry?',
+      'How can I look after my body while I recover?',
+      'How do I cope with grief on hard days?',
+    ];
+  }
   if (stage === 'postpartum') {
     return [
       'What gentle foods support postpartum recovery and energy?',
@@ -49,23 +65,33 @@ function suggestedQuestionsFor(preg, stage) {
   ];
 }
 
-const CLINICAL_INSIGHTS = [
-  {
-    title: 'Hydration & Braxton Hicks',
-    body: 'Mild dehydration can trigger harmless practice contractions. Aim for steady sips across the day.',
-    icon: 'water-drop',
-  },
-  {
-    title: 'Iron + Vitamin C Pairing',
-    body: 'Pairing plant iron (spinach, lentils) with lemon or citrus boosts absorption naturally.',
-    icon: 'restaurant',
-  },
-  {
-    title: 'When to Escalate Immediately',
-    body: 'Sudden severe headache with blurred vision, heavy bleeding, or reduced baby movement always warrant an immediate call.',
-    icon: 'health-and-safety',
-  },
-];
+const ESCALATE = {
+  title: 'When to Escalate Immediately',
+  icon: 'health-and-safety',
+};
+
+const CLINICAL_INSIGHTS = {
+  planning: [
+    { title: 'Folic Acid Early', body: 'Taking 400 mcg daily from at least a month before conceiving lowers the risk of spine and brain conditions.', icon: 'medication' },
+    { title: 'Iron + Vitamin C Pairing', body: 'Pairing plant iron (spinach, lentils) with lemon or citrus boosts absorption, building stores before pregnancy.', icon: 'restaurant' },
+    { ...ESCALATE, body: 'Very painful or very heavy periods, or none at all for three months, are worth checking with a doctor.' },
+  ],
+  pregnant: [
+    { title: 'Hydration & Braxton Hicks', body: 'Mild dehydration can trigger harmless practice contractions. Aim for steady sips across the day.', icon: 'water-drop' },
+    { title: 'Iron + Vitamin C Pairing', body: 'Pairing plant iron (spinach, lentils) with lemon or citrus boosts absorption naturally.', icon: 'restaurant' },
+    { ...ESCALATE, body: 'Sudden severe headache with blurred vision, heavy bleeding, or reduced baby movement always warrant an immediate call.' },
+  ],
+  postpartum: [
+    { title: 'Rest Is Recovery', body: 'Short naps while your baby sleeps help healing and mood more than catching up on chores.', icon: 'bedtime' },
+    { title: 'Feeding & Fluids', body: 'Breastfeeding raises your fluid needs. Keep water within reach at every feed.', icon: 'water-drop' },
+    { ...ESCALATE, body: 'Heavy bleeding, fever, a painful red breast or wound, or low mood lasting over two weeks need a doctor.' },
+  ],
+  loss: [
+    { title: 'Gentle Nourishment', body: 'Iron-rich foods like lentils, greens and dates help your body recover after bleeding.', icon: 'restaurant' },
+    { title: 'Grief Comes in Waves', body: 'Hard days can return without warning, even weeks later. That is normal, and help is always allowed.', icon: 'favorite-border' },
+    { ...ESCALATE, body: 'Bleeding that soaks a pad in an hour, fever, or severe pain needs a doctor straight away.' },
+  ],
+};
 
 // Lightweight markdown-ish renderer for **bold** segments and bullet lines.
 function RichText({ text, color }) {
@@ -96,6 +122,7 @@ export default function AskScreen() {
   const [tab, setTab] = useState('chat'); // 'chat' | 'guidance'
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const wide = useScreenSize() !== 'phone';
   const scrollRef = useRef(null);
 
   // Keep the question box above the keyboard. Apps draw edge-to-edge on Android now, so the window
@@ -149,7 +176,7 @@ export default function AskScreen() {
           dietaryPreference: profile?.dietaryPreference,
           conditions: profile?.medicalConditions || [],
           todayCalories: todayTotals?.energyKcal || 0,
-          triggerShield: Boolean(profile?.triggerShield),
+          triggerShield: isShielded(profile),
         },
       });
       assistant.appendMessage({ role: 'assistant', text: res.reply, source: res.source });
@@ -162,7 +189,7 @@ export default function AskScreen() {
   const messages = assistant.state.messages || [];
 
   return (
-    <View ref={rootRef} onLayout={measureRoot} style={[styles.root, { paddingBottom: keyboardInset }]}>
+    <View ref={rootRef} onLayout={measureRoot} style={[styles.root, wide && styles.wide, { paddingBottom: keyboardInset }]}>
       {/* Segmented Toggle */}
       <View style={styles.segmentWrap}>
         {[
@@ -212,7 +239,7 @@ export default function AskScreen() {
           <T v="labelSm" color={Colors.onSurfaceVariant} style={{ letterSpacing: 1, marginTop: 4 }}>
             CLINICAL INSIGHTS
           </T>
-          {CLINICAL_INSIGHTS.map((c) => (
+          {CLINICAL_INSIGHTS[stageOf(profile)].map((c) => (
             <View key={c.title} style={styles.card}>
               <View style={styles.row8}>
                 <View style={styles.insightIcon}>
@@ -322,6 +349,8 @@ export default function AskScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  // A chat reads best in one column, so wide screens get a centred conversation.
+  wide: { width: '100%', maxWidth: 860, alignSelf: 'center', paddingTop: 16 },
   segmentWrap: {
     flexDirection: 'row',
     marginHorizontal: 20,

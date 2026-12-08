@@ -26,6 +26,8 @@ export function validateStep(step, d) {
       }
     }
     if (d.stage === 'postpartum' && d.childbirthDate && d.childbirthDate > lim.childbirth.max) return 'Date of birth can’t be in the future.';
+    if (d.stage === 'loss' && d.lossDate && d.lossDate > lim.childbirth.max) return 'That date can’t be in the future.';
+    if (d.stage === 'planning' && d.trackCycle && d.lastPeriodDate && d.lastPeriodDate > lim.lastPeriod.max) return 'Your last period can’t start in the future.';
   }
   if (step === 'history') {
     if (d.totalPregnancies != null && d.previousBirths != null && d.previousBirths > d.totalPregnancies) {

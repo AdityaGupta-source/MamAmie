@@ -2,14 +2,17 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet, Modal, Pressable, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Colors } from '../constants/theme';
 import { Icon, T } from './ui';
+import { useDialogStyles } from './layout';
 
 // Bottom sheet in the Stitch style (rounded top, dimmed backdrop). Content scrolls when tall.
+// On desktop web it is a centred dialog.
 export default function Sheet({ visible, title, onClose, children, footer }) {
+  const dialog = useDialogStyles();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.overlay} onPress={onClose}>
-          <Pressable style={styles.sheet}>
+        <Pressable style={[styles.overlay, dialog.overlay]} onPress={onClose}>
+          <Pressable style={[styles.sheet, dialog.sheet]}>
             <View style={styles.head}>
               <T v="headlineMd" style={{ flex: 1 }}>{title}</T>
               <TouchableOpacity onPress={onClose} accessibilityLabel="Close" hitSlop={8}>

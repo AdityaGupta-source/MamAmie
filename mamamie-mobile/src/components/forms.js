@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, TouchableOpacity, TextInput, StyleSheet, Modal, Pressable, ScrollView } from 'react-native';
 import { Colors, Fonts, Radius, Shadow } from '../constants/theme';
 import { Icon, T } from './ui';
+import { useDialogStyles } from './layout';
 import { toDayKey, fromDayKey, formatDayKey, MONTHS } from '../services/dayKey';
 
 const TONES = {
@@ -170,6 +171,7 @@ export function DateField({ label, optional, value, onChange, minKey, maxKey, pl
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export function DatePickerSheet({ visible, title, value, minKey, maxKey, onClose, onPick }) {
+  const dialog = useDialogStyles();
   const start = fromDayKey(value) || fromDayKey(maxKey && maxKey < toDayKey() ? maxKey : null) || new Date();
   const [cursor, setCursor] = useState({ y: start.getFullYear(), m: start.getMonth() });
   const [prevVisible, setPrevVisible] = useState(visible);
@@ -218,8 +220,8 @@ export function DatePickerSheet({ visible, title, value, minKey, maxKey, onClose
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={styles.sheet}>
+      <Pressable style={[styles.overlay, dialog.overlay]} onPress={onClose}>
+        <Pressable style={[styles.sheet, dialog.sheet]}>
           <View style={styles.sheetHead}>
             <T v="headlineMd">{title || 'Pick a date'}</T>
             <TouchableOpacity onPress={onClose} accessibilityLabel="Close"><Icon name="close" size={22} color={Colors.onSurfaceVariant} /></TouchableOpacity>

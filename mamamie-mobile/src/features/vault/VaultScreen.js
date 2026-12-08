@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import { Columns, useDesktop, usePageStyle } from '../../components/layout';
 import { Colors, Fonts, Radius } from '../../constants/theme';
 import { Icon, T, Pill } from '../../components/ui';
 import { useVault, saveFileToVault, uploadAttachmentToServer } from '../../stores/vaultStore';
@@ -19,6 +20,7 @@ import { useAssistant } from '../../stores/assistantStore';
 import { makeEntry, minutesNow, doseStatusTitle } from '../../models/journal';
 import { toDayKey, formatDayKey } from '../../services/dayKey';
 import { goTab } from '../../services/navigation';
+import { useVaultUri } from '../../services/vaultFiles';
 import { newId } from '../../services/ids';
 
 const TABS = [
@@ -34,7 +36,14 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function Thumb({ localUri }) {
+  const uri = useVaultUri(localUri);
+  return uri ? <Image source={{ uri }} style={styles.thumb} /> : <View style={styles.thumb} />;
+}
+
 export default function VaultScreen() {
+  const page = usePageStyle();
+  const desktop = useDesktop();
   const [tab, setTab] = useState('reports');
   const vault = useVault();
   const journal = useJournal();
@@ -138,9 +147,9 @@ export default function VaultScreen() {
   const adherencePct = doseLogs.length ? Math.round((takenCount / doseLogs.length) * 100) : null;
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.scroll, page]} showsVerticalScrollIndicator={false}>
       {/* Segmented Filter */}
-      <View style={styles.segmentWrap}>
+      <View style={[styles.segmentWrap, desktop && styles.narrow]}>
         {TABS.map((t) => {
           const active = tab === t.key;
           return (
@@ -225,7 +234,7 @@ export default function VaultScreen() {
       ) : (
         <View style={styles.section}>
           {/* Upload Action Row */}
-          <View style={styles.row8}>
+          <View style={[styles.row8, desktop && styles.narrow]}>
             <TouchableOpacity style={styles.primaryPill} onPress={pickPhoto} activeOpacity={0.85}>
               <Icon name="photo-library" size={18} color={Colors.onPrimary} />
               <T v="labelMd" color={Colors.onPrimary}>Upload Photo</T>
@@ -247,12 +256,12 @@ export default function VaultScreen() {
               </T>
             </View>
           ) : (
-            <>
+            <Columns gap={14}>
               {filteredAttachments.map((att) => (
                 <View key={att.id} style={styles.card}>
                   <View style={styles.row12}>
                     {att.mimeType?.startsWith('image/') && att.localUri ? (
-                      <Image source={{ uri: att.localUri }} style={styles.thumb} />
+                      <Thumb localUri={att.localUri} />
                     ) : (
                       <View style={styles.docIcon}>
                         <Icon name="description" size={24} color={Colors.primary} />
@@ -304,7 +313,7 @@ export default function VaultScreen() {
                   </View>
                 </View>
               ))}
-            </>
+            </Columns>
           )}
         </View>
       )}
@@ -314,6 +323,7 @@ export default function VaultScreen() {
 
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingBottom: 110, gap: 14 },
+  narrow: { width: '100%', maxWidth: 560 },
   segmentWrap: {
     flexDirection: 'row',
     backgroundColor: Colors.surfaceContainerLow,

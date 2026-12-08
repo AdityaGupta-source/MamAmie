@@ -1,52 +1,31 @@
-import * as FileSystem from 'expo-file-system/legacy';
 import { createPersistedStore } from './createPersistedStore';
 import { newId } from '../services/ids';
 import { toDayKey } from '../services/dayKey';
-import { api, hasTokens } from '../services/api';
+import { api, hasSession } from '../services/api';
+import { keepVaultFile, readVaultBase64, deleteVaultFile } from '../services/vaultFiles';
 
 export const VAULT_DEFAULT = {
   attachments: [],
 };
 
-const VAULT_DIR = FileSystem.documentDirectory ? `${FileSystem.documentDirectory}vault/` : null;
-
-async function ensureVaultDir() {
-  if (!VAULT_DIR) return null;
-  const info = await FileSystem.getInfoAsync(VAULT_DIR);
-  if (!info.exists) {
-    await FileSystem.makeDirectoryAsync(VAULT_DIR, { intermediates: true });
-  }
-  return VAULT_DIR;
-}
-
 export async function saveFileToVault({ sourceUri, filename, mimeType }) {
   const id = newId('att');
   const extMatch = (filename || sourceUri || '').match(/\.[a-zA-Z0-9]{1,8}$/);
   const ext = extMatch ? extMatch[0] : mimeType === 'application/pdf' ? '.pdf' : '.jpg';
-  const dir = await ensureVaultDir();
-  if (!dir) {
-    return { id, localUri: sourceUri, sizeBytes: 0 };
-  }
-  const destUri = `${dir}${id}${ext}`;
-  await FileSystem.copyAsync({ from: sourceUri, to: destUri });
-  const info = await FileSystem.getInfoAsync(destUri);
-  return { id, localUri: destUri, sizeBytes: info.size || 0 };
+  return { id, ...(await keepVaultFile(id, ext, sourceUri)) };
 }
 
+const UPLOAD_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+
 export async function uploadAttachmentToServer(attachment) {
-  if (!attachment?.localUri || !(await hasTokens())) return null;
+  const mimeType = attachment?.mimeType || 'image/jpeg';
+  const ext = UPLOAD_TYPES[mimeType];
+  if (!attachment?.localUri || !ext || !(await hasSession())) return null;
   try {
-    const dataBase64 = await FileSystem.readAsStringAsync(attachment.localUri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    const uploaded = await api.post('/files', {
-      filename: attachment.filename || `${attachment.id}.jpg`,
-      mimeType: attachment.mimeType || 'image/jpeg',
-      dataBase64,
-    });
-    return uploaded?.id || null;
+    const dataBase64 = await readVaultBase64(attachment.localUri);
+    return await api.uploadFile(`${attachment.id}.${ext}`, dataBase64, mimeType);
   } catch {
-    return null;
+    return null; // the file stays on this device
   }
 }
 
@@ -86,11 +65,9 @@ const store = createPersistedStore('vault', VAULT_DEFAULT, (setState) => ({
       ...st,
       attachments: (st.attachments || []).filter((a) => a.id !== att.id),
     }));
-    if (att.localUri && VAULT_DIR && att.localUri.startsWith(VAULT_DIR)) {
-      FileSystem.deleteAsync(att.localUri, { idempotent: true }).catch(() => {});
-    }
-    if (att.remoteId && (await hasTokens())) {
-      api.del(`/files/${att.remoteId}`).catch(() => {});
+    deleteVaultFile(att.localUri);
+    if (att.remoteId && (await hasSession())) {
+      api.deleteFile(att.remoteId).catch(() => {});
     }
   },
 }));

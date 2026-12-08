@@ -86,7 +86,7 @@ export function SyncProvider({ children }) {
       meals: f.state.meals,
       readings: hl.state.readings,
       profile: o.profile,
-      journalSettings: { habitsEnabled: js.habitsEnabled, habits: js.habits, weightUnit: js.weightUnit, scheduleSignature: js.scheduleSignature },
+      journalSettings: { habitsEnabled: js.habitsEnabled, habits: js.habits, weightUnit: js.weightUnit, scheduleSignature: js.scheduleSignature, habitsStage: js.habitsStage ?? null },
       checks: js.checks,
       hydration: h.state,
     });

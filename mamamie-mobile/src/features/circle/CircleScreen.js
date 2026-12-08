@@ -4,9 +4,13 @@ import { Colors, Fonts, Radius } from '../../constants/theme';
 import { usePersistentState } from '../../stores/usePersistentState';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { postpartumStatus } from '../../services/pregnancyDating';
-import { toDayKey, formatDayKey } from '../../services/dayKey';
+import { toDayKey, formatDayKey, daysBetween } from '../../services/dayKey';
 import { generateUipSchedule } from '../../services/vaccinationScheduler';
 import { Icon, T, Pill } from '../../components/ui';
+import { Columns, usePageStyle } from '../../components/layout';
+import { stageOf } from '../../models/stages';
+import { PlanningGuide, PregnancyGuide } from './StageGuides';
+import { STAGE_MOVES, StageChangeSheet, StageMoveButtons } from '../stage/StageChange';
 
 const cardShadow = {
   shadowColor: '#2d3a47',
@@ -30,34 +34,43 @@ const MOODS = [
   { key: 'Gentle Glimmers', color: Colors.primaryFixedDim },
 ];
 
-const comfortLabel = (v) => (v <= 2 ? 'Calm' : v <= 4 ? 'Mild Soreness' : v <= 7 ? 'Moderate' : 'Contact Doula/OB');
+const BODY_CHECK = [
+  { key: 'bleeding', icon: 'water-drop', iconColor: Colors.primary, title: 'Bleeding', levels: ['None', 'Spotting', 'Light', 'Heavy'] },
+  { key: 'cramping', icon: 'healing', iconColor: Colors.tertiary, title: 'Cramping', levels: ['None', 'Mild', 'Strong'] },
+  { key: 'energy', icon: 'battery-charging-full', iconColor: Colors.secondary, title: 'Energy', levels: ['Low', 'Okay', 'Good'] },
+];
+
+const BREATH = [
+  { label: 'Breathe in…', ms: 4000 },
+  { label: 'Hold…', ms: 4000 },
+  { label: 'Breathe out slowly…', ms: 6000 },
+];
+
+const comfortLabel = (v) => (v <= 2 ? 'Calm' : v <= 4 ? 'Mild Soreness' : v <= 7 ? 'Moderate' : 'Call your doctor');
+
+// "40 min ago", "2 h 5 min ago".
+function sinceLabel(at, now) {
+  const m = Math.max(0, Math.round((now - at) / 60000));
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  return h >= 24 ? 'over a day ago' : `${h} h ${m % 60} min ago`;
+}
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+// One guide per journey stage: preconception, birth preparation, postpartum recovery and baby care,
+// or quiet support after a loss.
 export default function CircleScreen({ amber, setAmber }) {
   const { profile, updateProfile } = useOnboarding();
-  const [mode, setMode] = usePersistentState('care_mode', profile?.stage === 'postpartum' ? 'postpartum' : 'postpartum');
+  const page = usePageStyle();
+  const stage = stageOf(profile);
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      <View style={styles.segment}>
-        {[
-          { key: 'postpartum', label: 'Postpartum Healing', icon: 'spa' },
-          { key: 'loss', label: 'Quiet Loss Support', icon: 'self-improvement' },
-        ].map((t) => {
-          const active = mode === t.key;
-          return (
-            <TouchableOpacity key={t.key} style={[styles.segBtn, active && styles.segBtnActive]} onPress={() => setMode(t.key)} activeOpacity={0.85}>
-              <Icon name={t.icon} size={18} color={active ? Colors.primary : Colors.onSurfaceVariant} />
-              <T v="labelMd" color={active ? Colors.primary : Colors.onSurfaceVariant} numberOfLines={1}>{t.label}</T>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {mode === 'postpartum'
-        ? <Postpartum amber={amber} setAmber={setAmber} profile={profile} />
-        : <LossSupport profile={profile} updateProfile={updateProfile} />}
+    <ScrollView contentContainerStyle={[styles.scroll, page]} showsVerticalScrollIndicator={false}>
+      {stage === 'planning' && <PlanningGuide profile={profile} />}
+      {stage === 'pregnant' && <PregnancyGuide profile={profile} updateProfile={updateProfile} />}
+      {stage === 'postpartum' && <Postpartum amber={amber} setAmber={setAmber} profile={profile} />}
+      {stage === 'loss' && <LossSupport profile={profile} />}
     </ScrollView>
   );
 }
@@ -77,13 +90,18 @@ function FeedBtn({ active, onPress, title, value, status, statusIcon }) {
 
 function Postpartum({ amber, setAmber, profile }) {
   const post = postpartumStatus(profile, toDayKey());
-  const [birthDateInput, setBirthDateInput] = usePersistentState('newborn_birth_date', profile?.childbirthDate || '');
+  const [birthDateInput, setBirthDateInput] = usePersistentState('newborn_birth_date', '');
   const [uipDone, setUipDone] = usePersistentState('uip_vaccines_done', {});
   const uipList = generateUipSchedule(birthDateInput || profile?.childbirthDate);
-  const [feed, setFeed] = usePersistentState('feeding', { left: 860, right: 725, bottle: 90, active: 'left', runningSince: null });
-  const [diapers, setDiapers] = usePersistentState('diapers', { wet: 5, dirty: 3 });
-  const [lochia, setLochia] = usePersistentState('lochia', 'Serosa');
-  const [comfort, setComfort] = usePersistentState('comfort', 3);
+  // Everything starts empty: today's feeds and nappies, and the user's own healing check-in.
+  const todayKey = toDayKey();
+  const [feedSaved, setFeed] = usePersistentState('feeding_today', { day: todayKey, left: 0, right: 0, bottle: 0, active: 'left', runningSince: null, lastAt: null });
+  const [diaperSaved, setDiapers] = usePersistentState('diapers_today', { day: todayKey, wet: 0, dirty: 0 });
+  const [lochia, setLochia] = usePersistentState('lochia_check', null);
+  const [comfort, setComfort] = usePersistentState('comfort_check', null);
+  // A new day starts fresh counts (the last feed time carries over).
+  const feed = feedSaved.day === todayKey || feedSaved.runningSince ? feedSaved : { ...feedSaved, day: todayKey, left: 0, right: 0, bottle: 0 };
+  const diapers = diaperSaved.day === todayKey ? diaperSaved : { day: todayKey, wet: 0, dirty: 0 };
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -96,18 +114,18 @@ function Postpartum({ amber, setAmber, profile }) {
     feed[side] + (feed.runningSince && feed.active === side ? Math.max(0, Math.floor((now - feed.runningSince) / 1000)) : 0);
 
   const stopRunning = (f, at) =>
-    f.runningSince ? { ...f, [f.active]: f[f.active] + Math.max(0, Math.floor((at - f.runningSince) / 1000)), runningSince: null } : f;
+    f.runningSince ? { ...f, [f.active]: f[f.active] + Math.max(0, Math.floor((at - f.runningSince) / 1000)), runningSince: null, lastAt: at } : f;
 
   const toggleTimer = () => {
     const at = Date.now();
     setNow(at);
-    setFeed((f) => (f.runningSince ? stopRunning(f, at) : f.active === 'bottle' ? { ...f, bottle: f.bottle + 30 } : { ...f, runningSince: at }));
+    setFeed(() => (feed.runningSince ? stopRunning(feed, at) : feed.active === 'bottle' ? { ...feed, bottle: feed.bottle + 30, lastAt: at } : { ...feed, runningSince: at }));
   };
 
   const pick = (side) => {
     const at = Date.now();
     setNow(at);
-    setFeed((f) => ({ ...stopRunning(f, at), active: side }));
+    setFeed(() => ({ ...stopRunning(feed, at), active: side }));
   };
 
   const sideLabel = feed.active === 'left' ? 'Left' : 'Right';
@@ -119,7 +137,7 @@ function Postpartum({ amber, setAmber, profile }) {
         : `Resume ${sideLabel} Session`;
 
   return (
-    <View style={{ gap: 24 }}>
+    <Columns>
       {/* Hero */}
       <View style={styles.card}>
         <View style={[styles.rowBetween, { alignItems: 'flex-start' }]}>
@@ -131,7 +149,7 @@ function Postpartum({ amber, setAmber, profile }) {
               color={Colors.onSecondaryContainer}
             />
             <T v="headlineLg" style={{ paddingTop: 4 }}>Gentle Restoration</T>
-            <T v="bodySm" color={Colors.onSurfaceVariant}>Your uterus is contracting to pre-pregnancy size. Prioritize restorative rest today.</T>
+            <T v="bodySm" color={Colors.onSurfaceVariant}>Your body is healing after birth. Rest whenever you can, and accept help.</T>
           </View>
           <TouchableOpacity
             style={[styles.amberBtn, amber && { backgroundColor: '#ffe2b8' }]}
@@ -139,12 +157,18 @@ function Postpartum({ amber, setAmber, profile }) {
             accessibilityLabel="Amber night feed glow"
           >
             <Icon name="nightlight" size={22} color={Colors.tertiary} />
-            <T v="labelSm" color={Colors.onSurfaceVariant} style={{ fontSize: 9, fontFamily: Fonts.semibold }}>2200K</T>
+            <T v="labelSm" color={Colors.onSurfaceVariant} style={{ fontSize: 9, fontFamily: Fonts.semibold }}>Night</T>
           </TouchableOpacity>
         </View>
         <View style={styles.checkpoint}>
           <Icon name="verified" size={18} color={Colors.secondary} />
-          <T v="labelSm" color={Colors.onSurfaceVariant} style={{ flex: 1 }}>Clinical Checkpoint: Pelvic resting window ongoing (Week 3/6)</T>
+          <T v="labelSm" color={Colors.onSurfaceVariant} style={{ flex: 1 }}>
+            {!post
+              ? 'Add your baby’s birth date in your profile to pace these tips.'
+              : post.week < 6
+                ? `Early recovery: week ${post.week + 1} of about 6. Avoid heavy lifting and strenuous exercise for now.`
+                : 'Past the first six weeks. Your 6-week checkup is the time to ask about exercise and contraception.'}
+          </T>
         </View>
       </View>
 
@@ -155,7 +179,7 @@ function Postpartum({ amber, setAmber, profile }) {
             <Icon name="baby-changing-station" size={22} color={Colors.primary} />
             <T v="headlineSm">Feeding Tracker</T>
           </View>
-          <Pill label="Last: 1h 45m ago" bg="rgba(216,229,183,0.6)" color={Colors.secondary} />
+          <Pill label={feed.lastAt ? `Last: ${sinceLabel(feed.lastAt, now)}` : 'No feeds yet'} bg="rgba(216,229,183,0.6)" color={Colors.secondary} />
         </View>
         <View style={styles.row8}>
           <FeedBtn
@@ -181,9 +205,6 @@ function Postpartum({ amber, setAmber, profile }) {
             <Icon name={feed.runningSince ? 'pause' : feed.active === 'bottle' ? 'add' : 'play-arrow'} size={20} color={Colors.onPrimary} />
             <T v="labelLg" color={Colors.onPrimary}>{actionLabel}</T>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.noteBtn} accessibilityLabel="Add note">
-            <Icon name="edit-note" size={20} color={Colors.onSurfaceVariant} />
-          </TouchableOpacity>
         </View>
       </View>
 
@@ -192,13 +213,13 @@ function Postpartum({ amber, setAmber, profile }) {
         <View style={styles.rowBetween}>
           <T v="headlineSm">Diaper Log</T>
           <T v="labelSm" color={Colors.onSurfaceVariant}>
-            Past 24 Hours: {diapers.wet + diapers.dirty >= 6 ? 'Target met (6+)' : 'Below 6'}
+            Today: {diapers.wet} wet{diapers.wet >= 6 ? ' (6+ is a good sign)' : ''}
           </T>
         </View>
         <View style={styles.row12}>
           {[
-            { key: 'wet', title: 'Wet Diaper', note: 'Pale / Clear', dot: Colors.surfaceVariant, noteColor: Colors.secondary },
-            { key: 'dirty', title: 'Dirty Diaper', note: 'Mustard Seed', dot: Colors.secondary, noteColor: Colors.onSecondaryContainer },
+            { key: 'wet', title: 'Wet Diaper', note: 'Pale or clear is normal', dot: Colors.surfaceVariant, noteColor: Colors.secondary },
+            { key: 'dirty', title: 'Dirty Diaper', note: 'Mustard-yellow is normal', dot: Colors.secondary, noteColor: Colors.onSecondaryContainer },
           ].map((d) => (
             <View key={d.key} style={styles.diaper}>
               <View style={styles.rowBetween}>
@@ -211,7 +232,7 @@ function Postpartum({ amber, setAmber, profile }) {
               <View style={[styles.rowBetween, { marginTop: 12 }]}>
                 <TouchableOpacity
                   style={[styles.counterBtn, { backgroundColor: Colors.surfaceContainer }]}
-                  onPress={() => setDiapers((x) => ({ ...x, [d.key]: Math.max(0, x[d.key] - 1) }))}
+                  onPress={() => setDiapers({ ...diapers, [d.key]: Math.max(0, diapers[d.key] - 1) })}
                   accessibilityLabel={`Remove ${d.title}`}
                 >
                   <Icon name="remove" size={18} />
@@ -219,7 +240,7 @@ function Postpartum({ amber, setAmber, profile }) {
                 <T v="headlineLg" style={{ fontFamily: Fonts.semibold }}>{diapers[d.key]}</T>
                 <TouchableOpacity
                   style={[styles.counterBtn, { backgroundColor: Colors.secondaryContainer }]}
-                  onPress={() => setDiapers((x) => ({ ...x, [d.key]: x[d.key] + 1 }))}
+                  onPress={() => setDiapers({ ...diapers, [d.key]: diapers[d.key] + 1 })}
                   accessibilityLabel={`Add ${d.title}`}
                 >
                   <Icon name="add" size={18} color={Colors.onSecondaryContainer} />
@@ -235,7 +256,7 @@ function Postpartum({ amber, setAmber, profile }) {
         <View style={styles.rowBetween}>
           <View>
             <T v="headlineSm">Maternal Healing Check</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>Lochia {lochia} Transition Stage</T>
+            <T v="labelSm" color={Colors.onSurfaceVariant}>{lochia ? `Bleeding today: ${lochia}` : 'How is your bleeding today?'}</T>
           </View>
           <Icon name="monitor-heart" size={20} color={Colors.primary} />
         </View>
@@ -257,13 +278,13 @@ function Postpartum({ amber, setAmber, profile }) {
           <View style={styles.rowBetween}>
             <T v="labelMd" style={{ fontFamily: Fonts.medium, flex: 1 }}>Perineal & Abdominal Comfort</T>
             <T v="labelSm" color={comfort >= 8 ? Colors.error : Colors.secondary} style={{ fontFamily: Fonts.semibold }}>
-              {comfortLabel(comfort)} ({comfort}/10)
+              {comfort ? `${comfortLabel(comfort)} (${comfort}/10)` : 'Not rated'}
             </T>
           </View>
           <View style={styles.slider}>
             {Array.from({ length: 10 }).map((_, i) => (
               <Pressable key={i} style={styles.sliderHit} onPress={() => setComfort(i + 1)} accessibilityLabel={`Comfort ${i + 1}`}>
-                <View style={[styles.sliderSeg, { backgroundColor: i < comfort ? Colors.primary : Colors.surfaceContainer }]} />
+                <View style={[styles.sliderSeg, { backgroundColor: i < (comfort || 0) ? Colors.primary : Colors.surfaceContainer }]} />
                 {i + 1 === comfort && <View style={styles.thumb} />}
               </Pressable>
             ))}
@@ -271,7 +292,7 @@ function Postpartum({ amber, setAmber, profile }) {
           <View style={styles.rowBetween}>
             <T v="labelSm" color={Colors.onSurfaceVariant}>Completely Calm</T>
             <T v="labelSm" color={Colors.onSurfaceVariant}>Moderate</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>Contact Doula/OB</T>
+            <T v="labelSm" color={Colors.onSurfaceVariant}>Call your doctor</T>
           </View>
         </View>
       </View>
@@ -289,7 +310,7 @@ function Postpartum({ amber, setAmber, profile }) {
         <TextInput
           value={birthDateInput}
           onChangeText={setBirthDateInput}
-          placeholder="Baby birth date (YYYY-MM-DD)"
+          placeholder={profile?.childbirthDate ? `Baby born ${profile.childbirthDate} (change if needed)` : 'Baby birth date (YYYY-MM-DD)'}
           placeholderTextColor="rgba(83,67,68,0.6)"
           style={[styles.input, { minHeight: 40, backgroundColor: Colors.surfaceContainerLow, borderRadius: 12, paddingHorizontal: 12 }]}
         />
@@ -313,18 +334,38 @@ function Postpartum({ amber, setAmber, profile }) {
           );
         })}
       </View>
-    </View>
+    </Columns>
   );
 }
 
-function LossSupport({ profile, updateProfile }) {
+function LossSupport({ profile }) {
   const [mood, setMood] = usePersistentState('heart_mood', null);
   const [note, setNote] = usePersistentState('heart_note', '');
   const [playing, setPlaying] = useState(false);
-  const shieldOn = !!profile?.triggerShield;
+  const [breath, setBreath] = useState(0);
+  const [bodySaved, setBody] = usePersistentState('loss_body_check', {});
+  const [moveTo, setMoveTo] = useState(null);
+  const bodyToday = bodySaved.day === toDayKey() ? bodySaved : {};
+
+  // Steps through in, hold and out while the breathing exercise runs.
+  useEffect(() => {
+    if (!playing) return;
+    let step = 0;
+    let timer;
+    const next = () => {
+      timer = setTimeout(() => {
+        step = (step + 1) % BREATH.length;
+        setBreath(step);
+        next();
+      }, BREATH[step].ms);
+    };
+    next();
+    return () => clearTimeout(timer);
+  }, [playing]);
+  const days = profile?.lossDate ? Math.max(0, daysBetween(profile.lossDate, toDayKey())) : null;
 
   return (
-    <View style={{ gap: 24 }}>
+    <Columns>
       <View style={styles.card}>
         <View style={{ gap: 6 }}>
           <Pill label="Gentle Sanctuary" icon="favorite" bg={Colors.tertiaryFixed} color={Colors.onTertiaryFixed} />
@@ -333,26 +374,15 @@ function LossSupport({ profile, updateProfile }) {
             Take all the time you need. Your body and heart are navigating deep waters, and every feeling is welcome here.
           </T>
         </View>
-        <TouchableOpacity
-          style={[styles.checkpoint, { padding: 14, borderRadius: 16 }]}
-          onPress={() => updateProfile?.({ triggerShield: !shieldOn })}
-          activeOpacity={0.85}
-        >
-          <Icon name={shieldOn ? 'verified-user' : 'shield'} size={20} color={Colors.tertiary} />
+        <View style={[styles.checkpoint, { padding: 14, borderRadius: 16 }]}>
+          <Icon name="verified-user" size={20} color={Colors.tertiary} />
           <View style={{ flex: 1 }}>
-            <T v="labelMd" style={{ fontFamily: Fonts.medium }}>
-              {shieldOn ? 'Trigger Shield Active' : 'Enable Trigger Shield'}
-            </T>
+            <T v="labelMd" style={{ fontFamily: Fonts.medium }}>Baby milestones are hidden</T>
             <T v="bodySm" color={Colors.onSurfaceVariant} style={{ fontSize: 12 }}>
-              Hides pregnancy milestones, baby-size cards & kick counters app-wide.
+              No size comparisons, kick prompts or pregnancy updates anywhere in the app, including AI answers.
             </T>
           </View>
-          <Pill
-            label={shieldOn ? 'ON' : 'OFF'}
-            bg={shieldOn ? Colors.tertiaryFixed : Colors.surfaceContainer}
-            color={shieldOn ? Colors.onTertiaryFixed : Colors.onSurfaceVariant}
-          />
-        </TouchableOpacity>
+        </View>
       </View>
 
       <View style={[styles.card, { gap: 16 }]}>
@@ -386,61 +416,94 @@ function LossSupport({ profile, updateProfile }) {
 
       <View style={[styles.card, { gap: 14 }]}>
         <View style={styles.rowBetween}>
-          <T v="headlineSm">Physical Recovery Compass</T>
-          <T v="labelSm" color={Colors.onSurfaceVariant}>Post-Event Day 9</T>
+          <T v="headlineSm">Body check-in</T>
+          {days != null && <T v="labelSm" color={Colors.onSurfaceVariant}>Day {days + 1}</T>}
         </View>
-        {[
-          { icon: 'water-drop', iconColor: Colors.primary, title: 'Bleeding / Spotting', tag: 'Light & Easing', soft: true },
-          { icon: 'healing', iconColor: Colors.tertiary, title: 'Cramping Level', tag: 'Mild aches' },
-          { icon: 'cyclone', iconColor: Colors.secondary, title: 'Hormone Shift & Sweats', tag: 'Stabilizing', soft: true },
-        ].map((r) => (
-          <View key={r.title} style={styles.compassRow}>
+        <T v="bodySm" color={Colors.onSurfaceVariant}>How is your body today? Tap what fits. Saved on this device.</T>
+        {BODY_CHECK.map((r) => (
+          <View key={r.key} style={{ gap: 8 }}>
             <View style={styles.row8}>
               <Icon name={r.icon} size={20} color={r.iconColor} />
               <T v="labelMd" style={{ fontFamily: Fonts.medium }}>{r.title}</T>
             </View>
-            <Pill
-              label={r.tag}
-              bg={r.soft ? 'rgba(216,229,183,0.5)' : Colors.surfaceContainer}
-              color={r.soft ? Colors.secondary : Colors.onSurfaceVariant}
-            />
+            <View style={styles.row6}>
+              {r.levels.map((lvl) => {
+                const on = bodyToday[r.key] === lvl;
+                return (
+                  <TouchableOpacity key={lvl} style={[styles.levelChip, on && styles.levelChipOn]} onPress={() => setBody({ ...bodyToday, day: toDayKey(), [r.key]: lvl })}>
+                    <T v="labelSm" color={on ? Colors.onTertiaryFixed : Colors.onSurfaceVariant}>{lvl}</T>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         ))}
+        {bodyToday.bleeding === 'Heavy' && (
+          <T v="bodySm" color={Colors.error}>Heavy bleeding (a pad soaked in an hour) needs a doctor straight away.</T>
+        )}
       </View>
 
       <View style={[styles.card, styles.rowBetween]}>
         <View style={[styles.row12, { flex: 1 }]}>
-          <TouchableOpacity style={styles.playBtn} onPress={() => setPlaying((p) => !p)} accessibilityLabel={playing ? 'Pause' : 'Play'}>
+          <TouchableOpacity
+            style={styles.playBtn}
+            onPress={() => {
+              setBreath(0);
+              setPlaying((p) => !p);
+            }}
+            accessibilityLabel={playing ? 'Stop breathing exercise' : 'Start breathing exercise'}
+          >
             <Icon name={playing ? 'pause' : 'play-arrow'} size={24} color={Colors.onTertiary} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <T v="headlineSm">Allowing the Waves</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>7 min • Somatic Breath & Soft Release</T>
+            <T v="headlineSm">{playing ? BREATH[breath].label : 'Slow breathing'}</T>
+            <T v="labelSm" color={Colors.onSurfaceVariant}>{playing ? 'Follow the words. Stop any time.' : 'In for 4, hold for 4, out for 6'}</T>
           </View>
         </View>
-        <Icon name="graphic-eq" size={20} color={playing ? Colors.tertiary : Colors.onSurfaceVariant} />
+        <Icon name="air" size={20} color={playing ? Colors.tertiary : Colors.onSurfaceVariant} />
+      </View>
+
+      <View style={[styles.card, { gap: 12 }]}>
+        <T v="headlineSm">Your body as it heals</T>
+        {[
+          'Bleeding and cramping usually settle within one to two weeks.',
+          'Your period often returns within four to eight weeks.',
+          'A follow-up visit lets your doctor check you are recovering well.',
+          'There is no rush to decide anything about a future pregnancy. Your doctor can advise when your body is ready.',
+        ].map((t) => (
+          <View key={t} style={[styles.row8, { alignItems: 'flex-start' }]}>
+            <Icon name="eco" size={16} color={Colors.secondary} style={{ marginTop: 2 }} />
+            <T v="bodySm" style={{ flex: 1 }}>{t}</T>
+          </View>
+        ))}
+        <View style={[styles.checkpoint, { padding: 12, borderRadius: 16, backgroundColor: Colors.errorContainer }]}>
+          <Icon name="warning" size={18} color={Colors.error} />
+          <T v="bodySm" color={Colors.onErrorContainer} style={{ flex: 1 }}>
+            Heavy bleeding (a pad soaked in an hour), fever, or severe pain needs a doctor straight away.
+          </T>
+        </View>
       </View>
 
       <View style={[styles.card, { backgroundColor: Colors.tertiaryFixed, gap: 12 }]}>
         <View>
-          <T v="labelMd" color={Colors.onTertiaryFixed} style={{ letterSpacing: 1 }}>DEDICATED CARE NETWORK</T>
-          <T v="headlineMd" color={Colors.onTertiaryFixed} style={{ marginTop: 2 }}>Bereavement Counselors</T>
+          <T v="labelMd" color={Colors.onTertiaryFixed} style={{ letterSpacing: 1 }}>YOU DON’T HAVE TO CARRY THIS ALONE</T>
+          <T v="headlineMd" color={Colors.onTertiaryFixed} style={{ marginTop: 2 }}>Talk to someone</T>
           <T v="bodySm" color={Colors.onTertiaryFixedVariant} style={{ marginTop: 4 }}>
-            Certified maternal grief doulas and 24/7 compassionate support lines available without judgment.
+            Tele-MANAS is India’s free, confidential mental health helpline, open 24 hours in many languages. Talking to your doctor, a counsellor or someone you trust helps too.
           </T>
         </View>
-        <View style={styles.row8}>
-          <TouchableOpacity style={[styles.netBtn, { backgroundColor: Colors.onTertiary }]} onPress={() => Linking.openURL('tel:18009444773')}>
-            <Icon name="phone-in-talk" size={18} color={Colors.tertiary} />
-            <T v="labelMd" color={Colors.onTertiaryFixed}>Call 24/7 PSI Warmline</T>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.netBtn, { backgroundColor: Colors.tertiary }]}>
-            <Icon name="chat-bubble" size={18} color={Colors.onTertiary} />
-            <T v="labelMd" color={Colors.onTertiary}>Message Doula</T>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity style={[styles.netBtn, { backgroundColor: Colors.onTertiary, alignSelf: 'flex-start' }]} onPress={() => Linking.openURL('tel:14416').catch(() => {})}>
+          <Icon name="phone-in-talk" size={18} color={Colors.tertiary} />
+          <T v="labelMd" color={Colors.onTertiaryFixed}>Call Tele-MANAS 14416</T>
+        </TouchableOpacity>
       </View>
-    </View>
+      <View style={[styles.card, { gap: 12 }]}>
+        <T v="headlineSm">When you’re ready</T>
+        <T v="bodySm" color={Colors.onSurfaceVariant}>There’s no timeline. Whenever you feel ready, MamAmie can move with you.</T>
+        <StageMoveButtons moves={STAGE_MOVES.loss} onPick={setMoveTo} />
+      </View>
+      {moveTo && <StageChangeSheet to={moveTo} onClose={() => setMoveTo(null)} />}
+    </Columns>
   );
 }
 
@@ -454,21 +517,6 @@ const styles = StyleSheet.create({
   dot10: { width: 10, height: 10, borderRadius: 5 },
   dot12: { width: 12, height: 12, borderRadius: 6 },
   dot14: { width: 14, height: 14, borderRadius: 7 },
-  segment: {
-    flexDirection: 'row',
-    padding: 6,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: Radius.full },
-  segBtnActive: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    shadowColor: '#8b4850',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 2,
-  },
   card: { backgroundColor: Colors.surfaceContainerLowest, borderRadius: Radius.lg, padding: 24, ...cardShadow },
   amberBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.surfaceContainer, alignItems: 'center', justifyContent: 'center' },
   checkpoint: { marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: Colors.surfaceContainerLow },
@@ -488,7 +536,8 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 5,
   },
-  noteBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.surfaceContainerHigh, alignItems: 'center', justifyContent: 'center' },
+  levelChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: Colors.surfaceContainerLow },
+  levelChipOn: { backgroundColor: Colors.tertiaryFixed },
   diaper: { flex: 1, padding: 14, borderRadius: 16, backgroundColor: Colors.surfaceContainerLow },
   counterBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   lochia: { flex: 1, alignItems: 'center', padding: 10, borderRadius: 12, backgroundColor: Colors.surfaceContainerLow },

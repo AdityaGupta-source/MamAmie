@@ -1,17 +1,23 @@
 import { createPersistedStore } from './createPersistedStore';
+import { toDayKey } from '../services/dayKey';
 
-// Shared by Home's hydration card and the Quick Log screen.
+const EMPTY_DAY = { intake: 0, logs: [], byKind: { water: 0, electrolyte: 0, tea: 0 } };
+
+// Shared by Home's hydration card and the Quick Log screen. Counts are for `day` only.
 export const HYDRATION_DEFAULT = {
-  intake: 1750,
+  ...EMPTY_DAY,
   target: 2500,
-  logs: [],
-  byKind: { water: 1250, electrolyte: 250, tea: 250 },
+  day: null,
 };
+
+// The state for today: yesterday's counts are dropped once the date changes.
+const forToday = (d) => (d.day === toDayKey() ? d : { ...d, ...EMPTY_DAY, day: toDayKey() });
 
 const store = createPersistedStore('hydration', HYDRATION_DEFAULT, (setState) => ({
   log(ml, label, kind = 'water') {
-    setState((d) => {
-      const bk = d.byKind || HYDRATION_DEFAULT.byKind;
+    setState((prev) => {
+      const d = forToday(prev);
+      const bk = d.byKind || EMPTY_DAY.byKind;
       return {
         ...d,
         intake: d.intake + ml,
@@ -24,7 +30,11 @@ const store = createPersistedStore('hydration', HYDRATION_DEFAULT, (setState) =>
     setState((d) => ({ ...d, target }));
   },
   startNewDay() {
-    setState((d) => ({ ...d, intake: 0, logs: [], byKind: { water: 0, electrolyte: 0, tea: 0 } }));
+    setState((d) => ({ ...d, ...EMPTY_DAY, day: toDayKey() }));
+  },
+  // Called when the app opens or returns to the foreground.
+  rollDay() {
+    setState((d) => (d.day === toDayKey() ? d : forToday(d)));
   },
 }));
 

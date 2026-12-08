@@ -1,5 +1,5 @@
-// The centre (+) button's action sheet: one tap to log water, food, kicks, contractions,
-// symptoms, medication doses, journal notes or weight. Everything writes to the shared
+// The centre (+) button's action sheet: one tap to log water, food, symptoms, medication doses,
+// journal notes or weight, plus what fits the stage (period, kicks and contractions, or baby care). Everything writes to the shared
 // stores, so Home and Track update straight away.
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
@@ -16,6 +16,11 @@ import EntryEditorSheet from '../track/EntryEditorSheet';
 import { WeightSheet } from '../track/DayTrackers';
 import { KickCounterCard, ContractionTimerCard } from '../sessions/SessionCards';
 import FoodScannerModal from '../food/FoodScannerModal';
+import CycleCard from '../cycle/CycleCard';
+import { useOnboarding } from '../../stores/onboardingStore';
+import { QUICK_ACTIONS, pregnancyTools, stageOf } from '../../models/stages';
+import { pregnancyStatus } from '../../services/pregnancyDating';
+import { goTab } from '../../services/navigation';
 
 const ACTIONS = [
   { key: 'water', title: 'Water', sub: 'Hydration log', icon: 'water-drop', bg: Colors.surfaceContainer, fg: Colors.primary },
@@ -25,12 +30,20 @@ const ACTIONS = [
   { key: 'symptom', title: 'Symptom', sub: 'How you feel', icon: 'healing', bg: Colors.primaryFixed, fg: Colors.primaryContainer },
   { key: 'dose', title: 'Medication dose', sub: 'Taken or skipped', icon: 'medication', bg: Colors.secondaryContainer, fg: Colors.onSecondaryContainer },
   { key: 'journal', title: 'Journal note', sub: 'A moment to keep', icon: 'menu-book', bg: Colors.surfaceContainerHigh, fg: '#5a6f93' },
+  { key: 'voice', title: 'Voice note', sub: 'Speak your journal', icon: 'mic', bg: Colors.tertiaryFixed, fg: Colors.tertiary },
   { key: 'weight', title: 'Weight', sub: 'Today’s reading', icon: 'monitor-weight', bg: Colors.secondaryFixed, fg: Colors.secondary },
+  { key: 'period', title: 'Period', sub: 'Log a new cycle', icon: 'event', bg: Colors.primaryFixed, fg: Colors.primary },
+  { key: 'feed', title: 'Feeding & diapers', sub: 'Open baby care', icon: 'child-friendly', bg: Colors.tertiaryFixed, fg: Colors.tertiary },
+  { key: 'checkin', title: 'Gentle check-in', sub: 'How your heart feels', icon: 'self-improvement', bg: Colors.tertiaryFixed, fg: Colors.tertiary },
 ];
+
+// Actions that open another screen instead of a sheet.
+const SCREEN_ACTIONS = { feed: 'circle', checkin: 'circle' };
 
 const EDITOR_PRESETS = {
   symptom: { category: 'symptom' },
   journal: { category: 'journal' },
+  voice: { category: 'journal', voice: true },
   medication: { category: 'medication' },
 };
 
@@ -41,10 +54,15 @@ export default function QuickActionsSheet({ visible, onClose, onOpenHydration })
   const sessions = useSessions();
   const todayKey = toDayKey();
   const [toast, setToast] = useState(null);
+  const { profile } = useOnboarding();
+  const allowed = QUICK_ACTIONS[stageOf(profile)];
+  const tools = pregnancyTools(profile, pregnancyStatus(profile));
+  const actions = ACTIONS.filter((a) => allowed.includes(a.key) && !(a.key === 'kicks' && !tools.kicks) && !(a.key === 'contraction' && !tools.contractions));
 
   const pick = (key) => {
     onClose();
     if (key === 'water') onOpenHydration();
+    else if (SCREEN_ACTIONS[key]) goTab(SCREEN_ACTIONS[key]);
     else setOpen(key);
   };
   const quickWater = (ml) => {
@@ -71,7 +89,7 @@ export default function QuickActionsSheet({ visible, onClose, onOpenHydration })
         {toast && <Pill label={toast} icon="check" bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} />}
 
         <View style={styles.grid}>
-          {ACTIONS.map((a) => (
+          {actions.map((a) => (
             <TouchableOpacity key={a.key} style={styles.tile} onPress={() => pick(a.key)} activeOpacity={0.85} accessibilityLabel={a.title}>
               <View style={[styles.tileIcon, { backgroundColor: a.bg }]}>
                 <Icon name={a.icon} size={22} color={a.fg} />
@@ -87,6 +105,9 @@ export default function QuickActionsSheet({ visible, onClose, onOpenHydration })
         </View>
       </Sheet>
 
+      <Sheet visible={open === 'period'} title="Your cycle" onClose={() => setOpen(null)}>
+        <CycleCard flat />
+      </Sheet>
       <Sheet visible={open === 'kicks'} title="Kick session" onClose={() => setOpen(null)}>
         <KickCounterCard flat />
       </Sheet>

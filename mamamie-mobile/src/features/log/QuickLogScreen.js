@@ -1,35 +1,41 @@
 import React, { useEffect, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Modal, Animated } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { Columns, usePageStyle, useDialogStyles } from '../../components/layout';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
 import { useHydration, HYDRATION_DEFAULT } from '../../stores/hydrationStore';
 import { Icon, T, Pill, ProgressRing } from '../../components/ui';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { stagePillLabel } from '../../services/pregnancyDating';
+import { STAGE_COPY, stageOf } from '../../models/stages';
 
 const PRESETS = [
   { ml: 200, label: 'Small Glass', icon: 'local-cafe', bg: Colors.surfaceContainer, color: Colors.primary, kind: 'water' },
   { ml: 250, label: 'Herbal Tea / Mug', icon: 'emoji-food-beverage', bg: Colors.secondaryContainer, color: Colors.onSecondaryContainer, kind: 'tea' },
-  { ml: 500, label: 'Sports Tumbler', icon: 'sports-bar', bg: Colors.surfaceContainer, color: Colors.primary, kind: 'electrolyte' },
+  { ml: 250, label: 'Coconut water / ORS', icon: 'local-drink', bg: Colors.surfaceContainer, color: Colors.primary, kind: 'electrolyte' },
   { ml: 750, label: 'Water Bottle', icon: 'water-bottle', bg: Colors.tertiaryFixed, color: Colors.onTertiaryFixed, kind: 'water' },
 ];
 
 const KINDS = [
-  { key: 'water', title: 'Pure Spring Water', sub: 'Base amniotic hydration', color: Colors.primary },
-  { key: 'electrolyte', title: 'Coconut Water & Minerals', sub: 'Potassium & sodium recovery', color: Colors.secondary },
-  { key: 'tea', title: 'Decaf Red Raspberry Leaf', sub: 'Uterine wall tone support', color: Colors.tertiary },
+  { key: 'water', title: 'Water', sub: 'Plain water', color: Colors.primary },
+  { key: 'electrolyte', title: 'Coconut water & ORS', sub: 'Helpful after sweating or sickness', color: Colors.secondary },
+  { key: 'tea', title: 'Tea & other drinks', sub: 'Herbal, milk or decaf', color: Colors.tertiary },
 ];
 
-const HOURLY = [
-  { h: '7a', pct: 48, color: Colors.surfaceContainer },
-  { h: '9a', pct: 75, color: Colors.primaryFixedDim },
-  { h: '11a', pct: 92, color: Colors.primary, strong: true },
-  { h: '1p', pct: 80, color: Colors.primary },
-  { h: '3p', pct: 60, color: Colors.primaryContainer, strong: true },
-  { h: '5p', pct: 35, color: Colors.secondaryContainer, now: true },
-  { h: '7p', pct: 25, color: Colors.surfaceContainer },
-  { h: '9p', pct: 12, color: Colors.surfaceContainer },
-];
+// Today's drinks grouped into three-hour blocks, from the user's own logs.
+const BLOCKS = [6, 9, 12, 15, 18, 21];
+const blockLabel = (h) => (h === 12 ? '12p' : h > 12 ? `${h - 12}p` : `${h}a`);
+function hourlyBlocks(logs) {
+  const totals = BLOCKS.map(() => 0);
+  for (const l of logs) {
+    const h = new Date(l.at).getHours();
+    const i = BLOCKS.findIndex((start) => h >= start && h < start + 3);
+    totals[i === -1 ? (h < 6 ? 0 : BLOCKS.length - 1) : i] += l.ml;
+  }
+  const max = Math.max(...totals, 1);
+  const nowHour = new Date().getHours();
+  return BLOCKS.map((start, i) => ({ h: blockLabel(start), ml: totals[i], pct: (totals[i] / max) * 100, now: nowHour >= start && nowHour < start + 3 }));
+}
 
 const TARGETS = [2000, 2500, 3000];
 
@@ -37,6 +43,7 @@ export default function QuickLogScreen() {
   const { profile } = useOnboarding();
   const { state: data, log: logDrink, setTarget, startNewDay } = useHydration();
   const target = data.target;
+  const page = usePageStyle();
   const [custom, setCustom] = useState(150);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [targetOpen, setTargetOpen] = useState(false);
@@ -49,6 +56,7 @@ export default function QuickLogScreen() {
   const pct = Math.round((data.intake / target) * 100);
   const remaining = Math.max(0, target - data.intake);
   const kindTotal = Object.values(byKind).reduce((a, b) => a + b, 0) || 1;
+  const hours = hourlyBlocks(logs);
 
   useEffect(() => {
     if (!toast) return;
@@ -66,190 +74,182 @@ export default function QuickLogScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, page]} showsVerticalScrollIndicator={false}>
         {/* Title */}
         <View style={{ gap: 4 }}>
           <View style={styles.rowBetween}>
             <View style={styles.row4}>
               <View style={styles.badgeIcon}><Icon name="water-drop" size={16} color={Colors.onSecondaryContainer} /></View>
-              <T v="labelMd" color={Colors.secondary} style={{ letterSpacing: 1 }}>CLINICAL HYDRATION</T>
+              <T v="labelMd" color={Colors.secondary} style={{ letterSpacing: 1 }}>HYDRATION</T>
             </View>
             <Pill label={stagePillLabel(profile)} dot={Colors.secondary} bg={Colors.surfaceContainerHigh} color={Colors.onSurface} />
           </View>
           <T v="headlineLg">Hydration & Electrolytes</T>
           <T v="bodySm" color={Colors.onSurfaceVariant}>
-            Pregnancy target: {target.toLocaleString()} mL / day to support amniotic fluid volume, tissue elasticity & vital maternal circulation.
+            Daily target: {target.toLocaleString()} mL. {STAGE_COPY[stageOf(profile)].hydrationNote}
           </T>
         </View>
 
-        {/* Ring */}
-        <View style={[styles.card, { padding: 24, borderRadius: Radius.lg, alignItems: 'center' }]}>
-          <View style={[styles.rowBetween, { alignSelf: 'stretch', marginBottom: 8 }]}>
-            <T v="labelLg">Daily Pace</T>
-            <Pill label={pct >= 60 ? 'Optimal Level' : 'Keep Sipping'} bg="rgba(216,229,183,0.6)" color={Colors.secondary} style={{ paddingVertical: 2, paddingHorizontal: 8 }} />
-          </View>
-          <View style={styles.ringGlow} />
-          <ProgressRing size={224} stroke={14} progress={data.intake / target} color={Colors.primary} track="rgba(220,234,251,0.8)">
-            <View style={styles.bubble}>
-              <Svg width="144" height="144" viewBox="0 0 144 144" style={StyleSheet.absoluteFill}>
-                <Path d={`M0 ${144 - Math.min(1, data.intake / target) * 110} Q 36 ${132 - Math.min(1, data.intake / target) * 110} 72 ${144 - Math.min(1, data.intake / target) * 110} T 144 ${144 - Math.min(1, data.intake / target) * 110} V144 H0 Z`} fill={Colors.primaryFixed} opacity={0.35} />
-              </Svg>
-              <T v="labelSm" color={Colors.onSurfaceVariant}>Logged Today</T>
-              <View style={[styles.baseline, { marginTop: 2 }]}>
-                <T v="headlineLg">{data.intake.toLocaleString()}</T>
-                <T v="labelSm" color={Colors.outline}>mL</T>
+        <Columns>
+          {/* Ring */}
+          <View style={[styles.card, { padding: 24, borderRadius: Radius.lg, alignItems: 'center' }]}>
+            <View style={[styles.rowBetween, { alignSelf: 'stretch', marginBottom: 8 }]}>
+              <T v="labelLg">Daily Pace</T>
+              <Pill label={pct >= 60 ? 'Optimal Level' : 'Keep Sipping'} bg="rgba(216,229,183,0.6)" color={Colors.secondary} style={{ paddingVertical: 2, paddingHorizontal: 8 }} />
+            </View>
+            <View style={styles.ringGlow} />
+            <ProgressRing size={224} stroke={14} progress={data.intake / target} color={Colors.primary} track="rgba(220,234,251,0.8)">
+              <View style={styles.bubble}>
+                <Svg width="144" height="144" viewBox="0 0 144 144" style={StyleSheet.absoluteFill}>
+                  <Path d={`M0 ${144 - Math.min(1, data.intake / target) * 110} Q 36 ${132 - Math.min(1, data.intake / target) * 110} 72 ${144 - Math.min(1, data.intake / target) * 110} T 144 ${144 - Math.min(1, data.intake / target) * 110} V144 H0 Z`} fill={Colors.primaryFixed} opacity={0.35} />
+                </Svg>
+                <T v="labelSm" color={Colors.onSurfaceVariant}>Logged Today</T>
+                <View style={[styles.baseline, { marginTop: 2 }]}>
+                  <T v="headlineLg">{data.intake.toLocaleString()}</T>
+                  <T v="labelSm" color={Colors.outline}>mL</T>
+                </View>
+                <T v="labelMd" color={Colors.primary} style={{ marginTop: 2 }}>{pct}% Reached</T>
               </View>
-              <T v="labelMd" color={Colors.primary} style={{ marginTop: 2 }}>{pct}% Reached</T>
-            </View>
-          </ProgressRing>
-          <View style={[styles.rowBetween, { alignSelf: 'stretch', marginTop: 16 }]}>
-            <View style={styles.row6}>
-              <Icon name="flag" size={18} color={Colors.primary} />
-              <T v="bodySm" color={Colors.onSurfaceVariant}>
-                <T v="bodySm" style={{ fontFamily: Fonts.medium }}>{remaining} mL</T> to daily goal
-              </T>
-            </View>
-            <View style={styles.row6}>
-              <Icon name="notifications-active" size={18} color={Colors.secondary} />
-              <T v="bodySm" color={Colors.onSurfaceVariant}>
-                Next in <T v="bodySm" style={{ fontFamily: Fonts.semibold }}>45m</T>
-              </T>
+            </ProgressRing>
+            <View style={[styles.rowBetween, { alignSelf: 'stretch', marginTop: 16 }]}>
+              <View style={styles.row6}>
+                <Icon name="flag" size={18} color={Colors.primary} />
+                <T v="bodySm" color={Colors.onSurfaceVariant}>
+                  <T v="bodySm" style={{ fontFamily: Fonts.medium }}>{remaining} mL</T> to daily goal
+                </T>
+              </View>
+              <View style={styles.row6}>
+                <Icon name="local-drink" size={18} color={Colors.secondary} />
+                <T v="bodySm" color={Colors.onSurfaceVariant}>
+                  <T v="bodySm" style={{ fontFamily: Fonts.semibold }}>{logs.length}</T> {logs.length === 1 ? 'drink' : 'drinks'} today
+                </T>
+              </View>
             </View>
           </View>
-        </View>
 
-        {/* Presets */}
-        <View style={{ gap: 8 }}>
-          <View style={styles.rowBetween}>
-            <T v="headlineSm">Quick Add Preset</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>Tap to immediately log</T>
-          </View>
-          <View style={styles.grid}>
-            {PRESETS.map((p) => (
-              <TouchableOpacity key={p.ml} style={[styles.card, styles.preset]} onPress={() => log(p.ml, p.label, p.kind)} activeOpacity={0.85}>
-                <View style={{ flex: 1 }}>
-                  <T v="headlineSm">
-                    +{p.ml} <T v="labelSm" color={Colors.outline} style={{ fontFamily: Fonts.regular }}>mL</T>
-                  </T>
-                  <T v="bodySm" color={Colors.onSurfaceVariant} numberOfLines={1}>{p.label}</T>
-                </View>
-                <View style={[styles.presetIcon, { backgroundColor: p.bg }]}>
-                  <Icon name={p.icon} size={20} color={p.color} />
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <View style={[styles.card, styles.rowBetween, { padding: 16, borderRadius: 16 }]}>
-            <View style={{ flex: 1 }}>
-              <T v="labelLg">Custom Volume</T>
-              <T v="bodySm" color={Colors.onSurfaceVariant}>Fine-tune intake amount</T>
-            </View>
-            <View style={styles.stepper}>
-              <TouchableOpacity style={styles.stepBtn} onPress={() => setCustom((c) => Math.max(50, c - 50))} accessibilityLabel="Decrease">
-                <Icon name="remove" size={18} />
-              </TouchableOpacity>
-              <T v="headlineSm" style={{ width: 64, textAlign: 'center' }}>{custom} mL</T>
-              <TouchableOpacity style={styles.stepBtn} onPress={() => setCustom((c) => Math.min(1000, c + 50))} accessibilityLabel="Increase">
-                <Icon name="add" size={18} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.logBtn} onPress={() => log(custom, 'Custom')}>
-                <T v="labelMd" color={Colors.onPrimary}>Log</T>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-
-        {/* Beverage breakdown */}
-        <View style={[styles.card, styles.section]}>
-          <View style={styles.rowBetween}>
-            <View>
-              <T v="headlineSm">Beverage Breakdown</T>
-              <T v="bodySm" color={Colors.onSurfaceVariant}>Electrolytes & cellular retention</T>
-            </View>
-            <Pill label="Balanced" icon="check" bg="rgba(219,232,186,0.5)" color={Colors.secondary} />
-          </View>
-          <View style={styles.segBar}>
-            {KINDS.map((k) => (
-              <View key={k.key} style={{ width: `${(byKind[k.key] / kindTotal) * 100}%`, backgroundColor: k.color }} />
-            ))}
-          </View>
+          {/* Presets */}
           <View style={{ gap: 8 }}>
-            {KINDS.map((k) => (
-              <View key={k.key} style={styles.kindRow}>
-                <View style={[styles.row8, { flex: 1 }]}>
-                  <View style={[styles.dot12, { backgroundColor: k.color }]} />
-                  <View>
-                    <T v="labelLg">{k.title}</T>
-                    <T v="bodySm" color={Colors.onSurfaceVariant}>{k.sub}</T>
-                  </View>
-                </View>
-                <T v="headlineSm">
-                  {byKind[k.key].toLocaleString()} <T v="labelSm" color={Colors.outline} style={{ fontFamily: Fonts.regular }}>mL</T>
-                </T>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Hourly pacing */}
-        <View style={[styles.card, styles.section]}>
-          <View style={[styles.rowBetween, { alignItems: 'flex-start' }]}>
-            <View style={{ flex: 1 }}>
-              <T v="headlineSm">Hourly Intake Pacing</T>
-              <T v="bodySm" color={Colors.onSurfaceVariant}>Front-loaded to prevent nocturnal waking</T>
+            <View style={styles.rowBetween}>
+              <T v="headlineSm">Quick Add Preset</T>
+              <T v="labelSm" color={Colors.onSurfaceVariant}>Tap to immediately log</T>
             </View>
-            <T v="labelSm" color={Colors.onSurfaceVariant} style={{ textAlign: 'right' }}>
-              Night Limit: {'\n'}
-              <T v="labelSm" color={Colors.secondary} style={{ fontFamily: Fonts.semibold }}>{'< 300 mL'}</T>
-            </T>
-          </View>
-          <View style={styles.bars}>
-            {HOURLY.map((b) => (
-              <View key={b.h} style={styles.barCol}>
-                <View style={{ flex: 1, width: '100%', justifyContent: 'flex-end' }}>
-                  <View style={[styles.hourBar, { height: `${b.pct}%`, backgroundColor: b.color }]} />
-                </View>
-                <T
-                  v="labelSm"
-                  color={b.now ? Colors.secondary : b.strong ? Colors.onSurface : Colors.outline}
-                  style={(b.now || b.strong) && { fontFamily: b.now ? Fonts.bold : Fonts.semibold }}
-                >
-                  {b.h}
-                </T>
+            <View style={styles.grid}>
+              {PRESETS.map((p) => (
+                <TouchableOpacity key={p.ml} style={[styles.card, styles.preset]} onPress={() => log(p.ml, p.label, p.kind)} activeOpacity={0.85}>
+                  <View style={{ flex: 1 }}>
+                    <T v="headlineSm">
+                      +{p.ml} <T v="labelSm" color={Colors.outline} style={{ fontFamily: Fonts.regular }}>mL</T>
+                    </T>
+                    <T v="bodySm" color={Colors.onSurfaceVariant} numberOfLines={1}>{p.label}</T>
+                  </View>
+                  <View style={[styles.presetIcon, { backgroundColor: p.bg }]}>
+                    <Icon name={p.icon} size={20} color={p.color} />
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={[styles.card, styles.rowBetween, { padding: 16, borderRadius: 16 }]}>
+              <View style={{ flex: 1 }}>
+                <T v="labelLg">Custom Volume</T>
+                <T v="bodySm" color={Colors.onSurfaceVariant}>Fine-tune intake amount</T>
               </View>
-            ))}
+              <View style={styles.stepper}>
+                <TouchableOpacity style={styles.stepBtn} onPress={() => setCustom((c) => Math.max(50, c - 50))} accessibilityLabel="Decrease">
+                  <Icon name="remove" size={18} />
+                </TouchableOpacity>
+                <T v="headlineSm" style={{ width: 64, textAlign: 'center' }}>{custom} mL</T>
+                <TouchableOpacity style={styles.stepBtn} onPress={() => setCustom((c) => Math.min(1000, c + 50))} accessibilityLabel="Increase">
+                  <Icon name="add" size={18} />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.logBtn} onPress={() => log(custom, 'Custom')}>
+                  <T v="labelMd" color={Colors.onPrimary}>Log</T>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
-          <View style={styles.advice}>
-            <Icon name="bedtime" size={18} color={Colors.onSecondaryContainer} />
-            <T v="bodySm" color={Colors.onSecondaryContainer} style={{ flex: 1 }}>
-              Great pacing today! Drink <T v="bodySm" color={Colors.onSecondaryContainer} style={{ fontFamily: Fonts.semibold }}>600 mL</T> before 6 PM, then taper to small sips for restful unbroken sleep.
-            </T>
-          </View>
-        </View>
 
-        {/* Clinical tip */}
-        <View style={[styles.tip]}>
-          <View style={styles.tipIcon}><Icon name="verified" size={20} color={Colors.onPrimary} /></View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <T v="headlineSm">OB-GYN Clinical Verification</T>
-            <T v="bodyMd" color={Colors.onSurfaceVariant}>
-              &ldquo;Adequate hydration in Trimester 2 helps mitigate Braxton Hicks contractions and noticeably reduces urinary tract infection risks by sustaining renal clearance.&rdquo;
-            </T>
-            <T v="labelSm" color={Colors.primary} style={{ marginTop: 4 }}>Dr. Elena Ramos, MD • Maternal-Fetal Medicine</T>
+          {/* Beverage breakdown */}
+          <View style={[styles.card, styles.section]}>
+            <View style={styles.rowBetween}>
+              <View>
+                <T v="headlineSm">Beverage Breakdown</T>
+                <T v="bodySm" color={Colors.onSurfaceVariant}>What you drank today</T>
+              </View>
+            </View>
+            <View style={styles.segBar}>
+              {KINDS.map((k) => (
+                <View key={k.key} style={{ width: `${(byKind[k.key] / kindTotal) * 100}%`, backgroundColor: k.color }} />
+              ))}
+            </View>
+            <View style={{ gap: 8 }}>
+              {KINDS.map((k) => (
+                <View key={k.key} style={styles.kindRow}>
+                  <View style={[styles.row8, { flex: 1 }]}>
+                    <View style={[styles.dot12, { backgroundColor: k.color }]} />
+                    <View>
+                      <T v="labelLg">{k.title}</T>
+                      <T v="bodySm" color={Colors.onSurfaceVariant}>{k.sub}</T>
+                    </View>
+                  </View>
+                  <T v="headlineSm">
+                    {byKind[k.key].toLocaleString()} <T v="labelSm" color={Colors.outline} style={{ fontFamily: Fonts.regular }}>mL</T>
+                  </T>
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
 
-        {/* Actions */}
-        <View style={{ gap: 8, paddingTop: 8 }}>
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => setHistoryOpen(true)} activeOpacity={0.85}>
-            <Icon name="history" size={20} color={Colors.onPrimary} />
-            <T v="headlineSm" color={Colors.onPrimary}>Log Intake History</T>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.secondaryBtn} onPress={() => setTargetOpen(true)} activeOpacity={0.85}>
-            <Icon name="tune" size={18} color={Colors.primary} />
-            <T v="labelLg" color={Colors.primary}>Adjust Daily Target ({target.toLocaleString()} mL)</T>
-          </TouchableOpacity>
-        </View>
+          {/* Hourly pacing */}
+          <View style={[styles.card, styles.section]}>
+            <View>
+              <T v="headlineSm">Through the day</T>
+              <T v="bodySm" color={Colors.onSurfaceVariant}>Your drinks today, in three-hour blocks</T>
+            </View>
+            <View style={styles.bars}>
+              {hours.map((b) => (
+                <View key={b.h} style={styles.barCol}>
+                  <View style={{ flex: 1, width: '100%', justifyContent: 'flex-end' }}>
+                    <View style={[styles.hourBar, { height: `${Math.max(b.pct, b.ml ? 6 : 2)}%`, backgroundColor: b.ml ? Colors.primary : Colors.surfaceContainer }]} />
+                  </View>
+                  <T v="labelSm" color={b.now ? Colors.secondary : Colors.outline} style={b.now && { fontFamily: Fonts.bold }}>
+                    {b.h}
+                  </T>
+                </View>
+              ))}
+            </View>
+            <View style={styles.advice}>
+              <Icon name="bedtime" size={18} color={Colors.onSecondaryContainer} />
+              <T v="bodySm" color={Colors.onSecondaryContainer} style={{ flex: 1 }}>
+                {remaining > 0
+                  ? `${remaining.toLocaleString()} mL to go. Drinking most of it before evening helps you sleep without waking.`
+                  : 'You reached today’s target. Sip to thirst for the rest of the day.'}
+              </T>
+            </View>
+          </View>
+
+          {/* Why it matters */}
+          <View style={[styles.tip]}>
+            <View style={styles.tipIcon}><Icon name="lightbulb-outline" size={20} color={Colors.onPrimary} /></View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <T v="headlineSm">Why it matters</T>
+              <T v="bodyMd" color={Colors.onSurfaceVariant}>
+                Drinking enough helps prevent constipation, headaches and urinary infections. Pale yellow urine is a good sign you are drinking enough.
+              </T>
+            </View>
+          </View>
+
+          {/* Actions */}
+          <View style={{ gap: 8, paddingTop: 8 }}>
+            <TouchableOpacity style={styles.primaryBtn} onPress={() => setHistoryOpen(true)} activeOpacity={0.85}>
+              <Icon name="history" size={20} color={Colors.onPrimary} />
+              <T v="headlineSm" color={Colors.onPrimary}>Log Intake History</T>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.secondaryBtn} onPress={() => setTargetOpen(true)} activeOpacity={0.85}>
+              <Icon name="tune" size={18} color={Colors.primary} />
+              <T v="labelLg" color={Colors.primary}>Adjust Daily Target ({target.toLocaleString()} mL)</T>
+            </TouchableOpacity>
+          </View>
+        </Columns>
       </ScrollView>
 
       {toast && (
@@ -311,10 +311,11 @@ export default function QuickLogScreen() {
 }
 
 function Sheet({ visible, onClose, title, children }) {
+  const dialog = useDialogStyles();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose}>
-        <TouchableOpacity activeOpacity={1} style={styles.sheet}>
+      <TouchableOpacity style={[styles.overlay, dialog.overlay]} activeOpacity={1} onPress={onClose}>
+        <TouchableOpacity activeOpacity={1} style={[styles.sheet, dialog.sheet]}>
           <View style={[styles.rowBetween, { marginBottom: 12 }]}>
             <T v="headlineMd">{title}</T>
             <TouchableOpacity onPress={onClose} accessibilityLabel="Close"><Icon name="close" size={22} color={Colors.onSurfaceVariant} /></TouchableOpacity>

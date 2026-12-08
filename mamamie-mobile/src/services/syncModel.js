@@ -4,7 +4,7 @@
 // the synced data, hashes each record, and compares it with what the server already has (`meta`).
 // Anything new or changed is pushed; anything that vanished becomes a tombstone.
 
-// Records that live in lists, and the singleton documents. Must match backend COLLECTIONS.
+// Records that live in lists, and the singleton documents. Must match sync_push() in supabase/migrations.
 export const LIST_COLLECTIONS = ['entries', 'medicationSchedules', 'doseLogs', 'kickSessions', 'contractions', 'meals', 'readings'];
 export const DOC_IDS = { profile: 'profile', journalSettings: 'journalSettings', checks: 'checks', hydration: 'hydration' };
 

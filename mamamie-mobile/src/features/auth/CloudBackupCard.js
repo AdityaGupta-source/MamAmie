@@ -3,6 +3,7 @@ import { View, StyleSheet, Switch, Modal, Pressable, ActivityIndicator } from 'r
 import { router } from 'expo-router';
 import { Colors, Radius, Shadow } from '../../constants/theme';
 import { T, Icon } from '../../components/ui';
+import { layout } from '../../components/layout';
 import { PrimaryButton, SecondaryButton } from '../../components/forms';
 import { useAuth } from '../../stores/authStore';
 import { useSync } from '../../stores/syncStore';
@@ -84,7 +85,7 @@ export default function CloudBackupCard() {
 
       <Modal visible={confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(false)}>
         <Pressable style={styles.overlay} onPress={() => !busy && setConfirmDelete(false)}>
-          <Pressable style={styles.sheet}>
+          <Pressable style={[styles.sheet, layout.narrowDialog]}>
             <View style={styles.warnIcon}><Icon name="delete-outline" size={26} color={Colors.error} /></View>
             <T v="headlineMd" style={{ textAlign: 'center' }}>Delete your account?</T>
             <T v="bodySm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center', marginTop: 4, marginBottom: 16 }}>

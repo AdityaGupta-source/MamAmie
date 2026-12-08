@@ -83,6 +83,21 @@ export const CHECKPOINTS = [
   { id: 'left_side_sleep', title: 'Left-side sleep with knee pillow', subtitle: 'Maximises placental blood & oxygen flow', icon: 'bedtime' },
   { id: 'kick_counts', title: "Count 10 kicks in baby's active window", subtitle: 'Third-trimester daily movement check', icon: 'child-care', minWeek: 28 },
   { id: 'prenatal_stretch', title: '10 min hip-opening stretches', subtitle: 'Relieves lower back tension', icon: 'accessibility-new' },
+  // Planning a pregnancy
+  { id: 'folic_acid', title: 'Take 400 mcg folic acid', subtitle: 'Best started at least a month before conceiving', icon: 'medication' },
+  { id: 'water_2l', title: 'Drink about 2 L of water', subtitle: 'Steady sips through the day', icon: 'water-drop' },
+  { id: 'move_30', title: '30 min of movement you enjoy', subtitle: 'Walking, yoga, swimming or dancing', icon: 'directions-walk' },
+  { id: 'sleep_well', title: '7–9 hours of sleep', subtitle: 'Supports hormones and a regular cycle', icon: 'bedtime' },
+  { id: 'no_alcohol', title: 'No alcohol or tobacco today', subtitle: 'Both affect fertility and early development', icon: 'no-drinks' },
+  // Postpartum
+  { id: 'water_feeding', title: 'Drink to thirst (about 3 L if breastfeeding)', subtitle: 'Keep a glass nearby at every feed', icon: 'water-drop' },
+  { id: 'rest_when_baby_sleeps', title: 'Rest when your baby sleeps', subtitle: 'Even 20 minutes helps recovery', icon: 'bedtime' },
+  { id: 'gentle_walk', title: 'A short, gentle walk (10–15 min)', subtitle: 'Only when you feel ready', icon: 'directions-walk' },
+  { id: 'iron_calcium', title: 'Iron & calcium as advised', subtitle: 'Many need them for months after birth', icon: 'medication' },
+  // After a loss
+  { id: 'rest_gently', title: 'Rest without guilt', subtitle: 'Your body and heart are healing', icon: 'self-improvement' },
+  { id: 'nourishing_meal', title: 'One warm, nourishing meal', subtitle: 'Iron-rich foods help after bleeding', icon: 'restaurant' },
+  { id: 'reach_out', title: 'Reach out to someone you trust', subtitle: 'A message or a call is enough', icon: 'favorite-border' },
 ];
 export const DEFAULT_HABIT_IDS = ['water_goal', 'steps_goal', 'prenatal_vitamin', 'sunlight_vit_d'];
 

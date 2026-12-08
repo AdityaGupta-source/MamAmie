@@ -14,7 +14,7 @@ const LBS = 2.20462;
 
 export function MoodCard({ dayKey }) {
   const journal = useJournal();
-  const entry = (journal.entriesByDay[dayKey] || []).find((e) => e.category === 'journal');
+  const entry = (journal.entriesByDay[dayKey] || []).find((e) => e.category === 'journal' && !e.voiceNote);
   const active = moodById(entry?.journal?.mood);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(entry?.notes || '');

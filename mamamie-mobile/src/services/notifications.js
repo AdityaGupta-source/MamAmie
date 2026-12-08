@@ -1,6 +1,7 @@
 // Phase 11: Privacy-safe local reminders (expo-notifications).
 // Never puts symptoms, drug names, or pregnancy details on the lock screen.
 import * as Notifications from 'expo-notifications';
+import { isShielded } from '../models/stages';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -60,7 +61,7 @@ export async function syncLocalReminders(profile) {
 
     let scheduled = 0;
     for (const key of selected) {
-      if (key === 'pregnancyUpdates' && profile?.triggerShield) continue;
+      if (key === 'pregnancyUpdates' && (profile?.stage !== 'pregnant' || isShielded(profile))) continue;
       const copy = REMINDER_COPY[key];
       if (!copy) continue;
       await Notifications.scheduleNotificationAsync({

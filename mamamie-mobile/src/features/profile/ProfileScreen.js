@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Image, Modal, Pressable } from 'react-native';
+import { View, ScrollView, StyleSheet, Modal, Pressable } from 'react-native';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
-import { T, Icon, Pill } from '../../components/ui';
+import { T, Icon, Pill, Avatar } from '../../components/ui';
+import { Columns, layout, useDesktop, usePageStyle } from '../../components/layout';
+import { STAGE_MOVES, StageChangeSheet, StageMoveButtons } from '../stage/StageChange';
+import { stageOf } from '../../models/stages';
 import { PrimaryButton, SecondaryButton } from '../../components/forms';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { useHydration } from '../../stores/hydrationStore';
@@ -10,10 +13,11 @@ import { useSessions } from '../../stores/sessionsStore';
 import { STAGES, DIETS, REMINDERS, CARE_STATUSES, MULTIPLE_TYPES } from '../../models/onboarding';
 import { pregnancyStatus, postpartumStatus, TRIMESTER_NAMES, ageFromDob } from '../../services/pregnancyDating';
 import { formatDayKey } from '../../services/dayKey';
+import { deleteAllVoiceNotes } from '../../services/voiceNotes';
+import { clearVaultFiles } from '../../services/vaultFiles';
 import CloudBackupCard from '../auth/CloudBackupCard';
 import { useAuth } from '../../stores/authStore';
 
-const avatar = require('../../../assets/images/profile.jpg');
 
 const joinOr = (arr, fallback = 'Not shared') => {
   const v = (arr || []).filter((x) => x && x !== 'None');
@@ -48,6 +52,9 @@ export default function ProfileScreen({ onEdit, onCleared }) {
   const sessions = useSessions();
   const auth = useAuth();
   const [confirm, setConfirm] = useState(false);
+  const [moveTo, setMoveTo] = useState(null);
+  const page = usePageStyle();
+  const desktop = useDesktop();
   if (!profile) return null;
 
   const stage = STAGES.find((s) => s.key === profile.stage);
@@ -59,11 +66,12 @@ export default function ProfileScreen({ onEdit, onCleared }) {
   if (preg) journey = `Week ${preg.week}, day ${preg.day} · ${TRIMESTER_NAMES[preg.trimester]}`;
   else if (profile.stage === 'pregnant') journey = 'Pregnant · dates not added';
   else if (post) journey = `${post.week} weeks postpartum`;
+  else if (profile.stage === 'loss') journey = 'After a loss · healing gently';
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.scroll, page]} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
-        <Image source={avatar} style={styles.avatar} />
+        <Avatar name={profile.displayName} size={72} />
         <View style={{ flex: 1, gap: 4 }}>
           <T v="headlineLg">{profile.displayName || 'Mama'}</T>
           <T v="bodySm" color={Colors.onSurfaceVariant}>
@@ -73,27 +81,34 @@ export default function ProfileScreen({ onEdit, onCleared }) {
         </View>
       </View>
 
-      <Section title="Journey">
-        <Row icon="favorite" label="Where you are" value={journey} />
-        {preg && <Row icon="event" label={preg.isEstimated ? 'Estimated due date' : 'Due date'} value={formatDayKey(preg.dueDate)} />}
-        {profile.stage === 'postpartum' && <Row icon="child-friendly" label="Baby’s birth date" value={profile.childbirthDate ? formatDayKey(profile.childbirthDate) : 'Not added'} />}
-        {profile.stage === 'pregnant' && <Row icon="groups" label="Babies" value={MULTIPLE_TYPES.find((m) => m.key === profile.multiplePregnancyType)?.title || '—'} />}
-        <Row icon="medical-services" label="Care" value={CARE_STATUSES.find((c) => c.key === profile.clinicalCareStatus)?.title || '—'} />
-      </Section>
+      <Columns gap={16}>
+        <Section title="Has something changed?">
+          <StageMoveButtons moves={STAGE_MOVES[stageOf(profile)]} onPick={setMoveTo} />
+        </Section>
+        <Section title="Journey">
+          <Row icon="favorite" label="Where you are" value={journey} />
+          {preg && <Row icon="event" label={preg.isEstimated ? 'Estimated due date' : 'Due date'} value={formatDayKey(preg.dueDate)} />}
+          {profile.stage === 'postpartum' && <Row icon="child-friendly" label="Baby’s birth date" value={profile.childbirthDate ? formatDayKey(profile.childbirthDate) : 'Not added'} />}
+          {profile.stage === 'loss' && profile.lossDate && <Row icon="local-florist" label="Date of loss" value={formatDayKey(profile.lossDate)} />}
+          {profile.stage === 'planning' && <Row icon="event" label="Cycle tracking" value={profile.trackCycle ? `On · ${profile.cycleLength || 28}-day cycle` : 'Off'} />}
+          {profile.stage === 'pregnant' && <Row icon="groups" label="Babies" value={MULTIPLE_TYPES.find((m) => m.key === profile.multiplePregnancyType)?.title || '—'} />}
+          <Row icon="medical-services" label="Care" value={CARE_STATUSES.find((c) => c.key === profile.clinicalCareStatus)?.title || '—'} />
+        </Section>
 
-      <Section title="Health">
-        <Row icon="monitor-heart" label="Conditions" value={joinOr([...profile.medicalConditions, profile.medicalConditionsNotes])} />
-        <Row icon="healing" label="Allergies" value={joinOr([...profile.allergies, profile.allergiesNotes])} />
-        <Row icon="medication" label="Medicines & supplements" value={joinOr(profile.medicationsAndSupplements)} />
-      </Section>
+        <Section title="Health">
+          <Row icon="monitor-heart" label="Conditions" value={joinOr([...profile.medicalConditions, profile.medicalConditionsNotes])} />
+          <Row icon="healing" label="Allergies" value={joinOr([...profile.allergies, profile.allergiesNotes])} />
+          <Row icon="medication" label="Medicines & supplements" value={joinOr(profile.medicationsAndSupplements)} />
+        </Section>
 
-      <Section title="Nutrition & habits">
-        <Row icon="restaurant" label="Diet" value={DIETS.find((d) => d.key === profile.dietaryPreference)?.title || 'Not chosen'} />
-        <Row icon="spa" label="Habits" value={joinOr(profile.lifestyleTrackingPriorities, 'None selected')} />
-        <Row icon="notifications-active" label="Reminders" value={joinOr(REMINDERS.filter((r) => profile.selectedReminders.includes(r.key)).map((r) => r.title), 'Off')} />
-      </Section>
+        <Section title="Nutrition & habits">
+          <Row icon="restaurant" label="Diet" value={DIETS.find((d) => d.key === profile.dietaryPreference)?.title || 'Not chosen'} />
+          <Row icon="spa" label="Habits" value={joinOr(profile.lifestyleTrackingPriorities, 'None selected')} />
+          <Row icon="notifications-active" label="Reminders" value={joinOr(REMINDERS.filter((r) => profile.selectedReminders.includes(r.key)).map((r) => r.title), 'Off')} />
+        </Section>
 
-      <CloudBackupCard />
+        <CloudBackupCard />
+      </Columns>
 
       <View style={styles.privacy}>
         <Icon name="lock-outline" size={18} color={Colors.onSecondaryContainer} />
@@ -102,12 +117,16 @@ export default function ProfileScreen({ onEdit, onCleared }) {
         </T>
       </View>
 
-      <PrimaryButton label="Edit my answers" icon="edit" onPress={onEdit} />
-      <SecondaryButton label="Clear all MamAmie data" icon="delete-outline" onPress={() => setConfirm(true)} />
+      <View style={desktop ? styles.actionsWide : styles.actions}>
+        <PrimaryButton label="Edit my answers" icon="edit" onPress={onEdit} style={desktop && styles.action} />
+        <SecondaryButton label="Clear all MamAmie data" icon="delete-outline" onPress={() => setConfirm(true)} style={desktop && styles.action} />
+      </View>
+
+      {moveTo && <StageChangeSheet to={moveTo} onClose={() => setMoveTo(null)} />}
 
       <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)}>
         <Pressable style={styles.overlay} onPress={() => setConfirm(false)}>
-          <Pressable style={styles.sheet}>
+          <Pressable style={[styles.sheet, layout.narrowDialog]}>
             <View style={styles.warnIcon}><Icon name="delete-outline" size={26} color={Colors.error} /></View>
             <T v="headlineMd" style={{ textAlign: 'center' }}>Clear everything?</T>
             <T v="bodySm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center', marginTop: 4, marginBottom: 16 }}>
@@ -122,6 +141,8 @@ export default function ProfileScreen({ onEdit, onCleared }) {
                 if (auth.isSignedIn) await auth.signOut();
                 hydration.reset();
                 journal.reset();
+                await deleteAllVoiceNotes();
+                await clearVaultFiles();
                 sessions.reset();
                 await resetAll();
                 onCleared?.();
@@ -137,8 +158,10 @@ export default function ProfileScreen({ onEdit, onCleared }) {
 
 const styles = StyleSheet.create({
   scroll: { padding: 20, paddingTop: 12, paddingBottom: 40, gap: 16 },
+  actions: { gap: 16 },
+  actionsWide: { flexDirection: 'row', gap: 16 },
+  action: { flex: 1 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 20, borderRadius: Radius.lg, backgroundColor: Colors.surfaceContainerLowest, ...Shadow.card },
-  avatar: { width: 72, height: 72, borderRadius: 36 },
   card: { padding: 20, borderRadius: 24, backgroundColor: Colors.surfaceContainerLowest, gap: 12, ...Shadow.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primaryFixed, alignItems: 'center', justifyContent: 'center' },

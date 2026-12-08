@@ -3,6 +3,7 @@
 // Lookups are indexed by id and day key so a calendar cell never scans every entry.
 import { useMemo } from 'react';
 import { createPersistedStore } from './createPersistedStore';
+import { formatDuration } from '../services/voiceNotes';
 import {
   CATEGORIES,
   CHECKPOINTS,
@@ -31,6 +32,8 @@ export const JOURNAL_DEFAULT = {
   checks: {}, // { [dayKey]: { [habitId]: true } }
   // Profile inputs the clinical plan was last built from (see services/clinicalSchedule).
   scheduleSignature: '',
+  // Stage the current checkpoint list was chosen for; a new stage brings its own defaults.
+  habitsStage: null,
   weightUnit: 'kg',
 };
 
@@ -140,7 +143,7 @@ const store = createPersistedStore(
     // Mood lives on the day's journal entry (one per day), as on iOS.
     setMood(dayKey, mood) {
       setState((s) => {
-        const existing = s.entries.find((e) => e.dayKey === dayKey && e.category === 'journal');
+        const existing = s.entries.find((e) => e.dayKey === dayKey && e.category === 'journal' && !e.voiceNote);
         const title = `${mood.emoji} ${mood.name} mood logged`;
         const entry = existing
           ? { ...existing, title, journal: { ...existing.journal, mood: mood.id }, modifiedAt: Date.now() }
@@ -151,7 +154,7 @@ const store = createPersistedStore(
 
     saveDayNote(dayKey, notes) {
       setState((s) => {
-        const existing = s.entries.find((e) => e.dayKey === dayKey && e.category === 'journal');
+        const existing = s.entries.find((e) => e.dayKey === dayKey && e.category === 'journal' && !e.voiceNote);
         const entry = existing
           ? { ...existing, notes, modifiedAt: Date.now() }
           : makeEntry({ title: 'Personal journal reflection', category: 'journal', dayKey, timeMinutes: minutesNow(), notes, journal: { mood: '' } });
@@ -197,6 +200,11 @@ const store = createPersistedStore(
 
     setHabitsEnabled(on) {
       setState((s) => ({ ...s, habitsEnabled: on }));
+    },
+
+    // Swaps in the default checkpoints for a journey stage (when the stage is first set or changes).
+    setStageHabits(stage, ids) {
+      setState((s) => ({ ...s, habitsStage: stage, habits: CHECKPOINTS.filter((c) => ids.includes(c.id)) }));
     },
   }),
   buildIndex
@@ -294,6 +302,7 @@ export function summaryFor(journal, e) {
     case 'food':
       return mealTitle(e.food?.meal) || 'Food entry';
     case 'journal':
+      if (e.voiceNote) return `Voice note • ${formatDuration(e.voiceNote.durationMs)}`;
       return e.notes || 'Personal note';
     case 'photo':
       return e.attachments.length ? 'Photo attached' : 'Attachment';
