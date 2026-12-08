@@ -7,6 +7,12 @@ import { StepIntro, SectionCard } from './StepLayout';
 import { T } from '../../components/ui';
 import { Colors } from '../../constants/theme';
 
+const FIRST_QUESTION = {
+  planning: 'Would this be your first pregnancy?',
+  postpartum: 'Was this your first pregnancy?',
+  loss: 'Was this your first pregnancy?',
+};
+
 const FIRST = [
   { key: 'yes', title: 'Yes, my first' },
   { key: 'no', title: 'No' },
@@ -17,13 +23,13 @@ export default function HistoryStep({ draft, set }) {
   const firstKey = draft.isFirstPregnancy === true ? 'yes' : draft.isFirstPregnancy === false ? 'no' : 'skip';
   return (
     <View style={{ gap: 20 }}>
-      <StepIntro eyebrow="PREGNANCY HISTORY" title="A little background" body="Helps us show the right checkups. Skip anything you’d rather not share." />
+      <StepIntro eyebrow="PREGNANCY HISTORY" title="A little background" body={draft.stage === 'loss' ? 'Only if you feel up to it. Skip anything you’d rather not share.' : 'Helps us show the right checkups. Skip anything you’d rather not share.'} />
 
       <ReportScanCard draft={draft} set={set} />
 
       <SectionCard>
         <View>
-          <FieldLabel>Is this your first pregnancy?</FieldLabel>
+          <FieldLabel>{FIRST_QUESTION[draft.stage] || 'Is this your first pregnancy?'}</FieldLabel>
           <ChipGroup
             single
             options={FIRST}

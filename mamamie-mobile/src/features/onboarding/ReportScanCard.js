@@ -1,7 +1,7 @@
 // Optional shortcut during onboarding: photograph or upload a medical report, read it on the phone,
 // and suggest answers from it. The report itself is kept in the Medical Vault.
 import React, { useState } from 'react';
-import { View, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, NativeModules } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, NativeModules, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -87,7 +87,9 @@ export default function ReportScanCard({ draft, set }) {
       setOcrMissing(e?.message === 'OCR_UNAVAILABLE');
       setNote(
         e?.message === 'OCR_UNAVAILABLE'
-          ? 'Saved to your Medical Vault. Reading text from photos needs the installed MamAmie app (not Expo Go).'
+          ? Platform.OS === 'web'
+            ? 'Saved to your Medical Vault. Reading text from photos works only in the Android app, so please answer below.'
+            : 'Saved to your Medical Vault. Reading text from photos needs the installed MamAmie app (not Expo Go).'
           : 'Saved to your Medical Vault, but we could not read it. Try a sharper, well-lit photo.'
       );
     } finally {
@@ -143,7 +145,7 @@ export default function ReportScanCard({ draft, set }) {
   const chosen = suggestions.filter((s) => picked[s.id]).length;
 
   return (
-    <SectionCard title="Have medical reports?" subtitle="Photograph an ultrasound report, prescription or discharge summary and we’ll suggest answers. Optional." icon="document-scanner">
+    <SectionCard title="Have medical reports?" subtitle={Platform.OS === 'web' ? 'Keep an ultrasound report, prescription or discharge summary in your Vault. Optional.' : 'Photograph an ultrasound report, prescription or discharge summary and we’ll suggest answers. Optional.'} icon="document-scanner">
       <View style={styles.row}>
         <SecondaryButton label="Take photo" icon="photo-camera" onPress={takePhoto} style={styles.btn} />
         <SecondaryButton label="Gallery" icon="photo-library" onPress={pickPhoto} style={styles.btn} />
@@ -153,7 +155,7 @@ export default function ReportScanCard({ draft, set }) {
       {busy ? (
         <View style={styles.status}>
           <ActivityIndicator color={Colors.primary} />
-          <T v="bodySm" color={Colors.onSurfaceVariant}>Reading your report on this phone…</T>
+          <T v="bodySm" color={Colors.onSurfaceVariant}>{Platform.OS === 'web' ? 'Saving your report…' : 'Reading your report on this phone…'}</T>
         </View>
       ) : null}
 
@@ -162,7 +164,7 @@ export default function ReportScanCard({ draft, set }) {
           <Icon name="info-outline" size={18} color={Colors.onSecondaryContainer} />
           <View style={{ flex: 1, gap: 4 }}>
             <T v="bodySm" color={Colors.onSecondaryContainer}>{note}</T>
-            {ocrMissing ? (
+            {ocrMissing && Platform.OS !== 'web' ? (
               <TouchableOpacity onPress={() => showHints(SAMPLE_ONBOARDING_REPORT)} accessibilityRole="button">
                 <T v="labelMd" color={Colors.primary}>Try it with a sample report</T>
               </TouchableOpacity>

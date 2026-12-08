@@ -25,6 +25,20 @@
         "dev"
       ],
       "port": 4000
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5500",
+        "--bind",
+        "0.0.0.0",
+        "--directory",
+        "website"
+      ],
+      "port": 5500
     }
   ]
 }

@@ -1,18 +1,10 @@
-// Thin client for the MamAmie backend (../backend). Adds the bearer token, refreshes it once on a 401,
-// and turns failures into ApiError. Never logs request or response bodies (they hold health data).
-import Constants from 'expo-constants';
-import { loadTokens, saveTokens, clearTokens } from './tokenStorage';
+// Everything the app asks the cloud (Supabase) to do, with failures turned into ApiError.
+// Never logs request or response bodies (they hold health data).
+import { supabase, SESSION_KEY } from './supabase';
+import { authStorage } from './authStorage';
 
-const TIMEOUT_MS = 12000;
-
-// EXPO_PUBLIC_API_URL wins. Otherwise assume the backend runs on the same machine as the Expo dev
-// server (port 4000), which is how the phone reaches the laptop over the hotspot.
-export function apiBaseUrl() {
-  const env = process.env.EXPO_PUBLIC_API_URL;
-  if (env) return env.replace(/\/+$/, '');
-  const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  return `http://${host || 'localhost'}:4000/api/v1`;
-}
+const TIMEOUT_MS = 45000;
+const PULL_PAGE = 500;
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -25,113 +17,115 @@ export class ApiError extends Error {
   }
 }
 
-let tokens = null;
-let tokensLoaded = false;
-let refreshing = null;
-const authLostListeners = new Set();
+const offline = () => new ApiError(0, 'network', 'Could not reach the MamAmie server.');
 
-async function currentTokens() {
-  if (!tokensLoaded) {
-    tokens = await loadTokens();
-    tokensLoaded = true;
-  }
-  return tokens;
+function client() {
+  if (!supabase) throw new ApiError(503, 'not_configured', 'Cloud backup is not set up in this version yet.');
+  return supabase;
 }
 
-export async function setTokens(next) {
-  tokens = next;
-  tokensLoaded = true;
-  if (next) await saveTokens(next);
-  else await clearTokens();
+function toError(error, status = error?.status) {
+  if (!status || /network request failed|failed to fetch/i.test(error?.message || '')) return offline();
+  return new ApiError(status, error.code || 'request_error', error.message || `Request failed (${status})`);
 }
 
-export const hasTokens = async () => !!(await currentTokens());
-
-// Called when the refresh token is rejected, so the app can drop back to signed-out.
-export function onAuthLost(fn) {
-  authLostListeners.add(fn);
-  return () => authLostListeners.delete(fn);
+async function session() {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session;
 }
 
-async function rawFetch(path, { method = 'GET', body, token } = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+export const hasSession = async () => !!(await session());
+
+// Calls an Edge Function and returns its JSON.
+async function invoke(name, body) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(offline()), TIMEOUT_MS);
+  });
   try {
-    const res = await fetch(`${apiBaseUrl()}${path}`, {
-      method,
-      headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-    let json = null;
-    if (res.status !== 204) {
-      try {
-        json = await res.json();
-      } catch {}
-    }
-    if (!res.ok) throw new ApiError(res.status, json?.error || 'request_error', json?.message || `Request failed (${res.status})`);
-    return json;
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    throw new ApiError(0, 'network', 'Could not reach the MamAmie server.');
+    const { data, error } = await Promise.race([client().functions.invoke(name, { body }), timeout]);
+    if (!error) return data;
+    const res = error.context;
+    if (!res?.status) throw offline();
+    const json = await res.json().catch(() => null);
+    throw new ApiError(res.status, json?.error || 'request_error', json?.message || `Request failed (${res.status})`);
   } finally {
     clearTimeout(timer);
   }
 }
 
-// One refresh at a time; refresh tokens are single-use on the server.
-function refreshTokens() {
-  if (!refreshing) {
-    refreshing = (async () => {
-      const t = await currentTokens();
-      if (!t?.refreshToken) throw new ApiError(401, 'unauthorized', 'Please sign in again.');
-      try {
-        const next = await rawFetch('/auth/refresh', { method: 'POST', body: { refreshToken: t.refreshToken } });
-        await setTokens(next);
-        return next;
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) {
-          await setTokens(null);
-          authLostListeners.forEach((fn) => fn());
-        }
-        throw e;
-      }
-    })().finally(() => {
-      refreshing = null;
-    });
-  }
-  return refreshing;
-}
+const ai = (action, payload) => invoke('ai', { action, payload });
 
-export async function request(path, { method = 'GET', body, auth = true } = {}) {
-  if (!auth) return rawFetch(path, { method, body });
-  const t = await currentTokens();
-  if (!t) throw new ApiError(401, 'unauthorized', 'Please sign in.');
-  try {
-    return await rawFetch(path, { method, body, token: t.accessToken });
-  } catch (e) {
-    if (!(e instanceof ApiError) || e.status !== 401) throw e;
-    const next = await refreshTokens();
-    return rawFetch(path, { method, body, token: next.accessToken });
-  }
+const fromRow = (r) => ({
+  collection: r.collection,
+  id: r.record_id,
+  modifiedAt: r.client_modified_at,
+  deleted: r.deleted,
+  data: r.deleted ? null : r.data,
+  version: r.server_version,
+});
+
+async function logout() {
+  if (!supabase) return;
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  // Offline: the server call failed, but this device must still forget the session.
+  if (error) await authStorage.removeItem(SESSION_KEY);
 }
 
 export const api = {
-  register: (email, password, displayName) => request('/auth/register', { method: 'POST', body: { email, password, ...(displayName ? { displayName } : {}) }, auth: false }),
-  login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password }, auth: false }),
-  logout: (refreshToken) => request('/auth/logout', { method: 'POST', body: { refreshToken }, auth: false }),
-  me: () => request('/me'),
-  changePassword: (currentPassword, newPassword) => request('/me/password', { method: 'POST', body: { currentPassword, newPassword } }),
-  deleteAccount: () => request('/me', { method: 'DELETE' }),
-  syncPull: (since) => request(`/sync/pull?since=${since}`),
-  syncPush: (changes) => request('/sync/push', { method: 'POST', body: { changes } }),
-  exercisePlan: (context) => request('/ai/exercise-plan', { method: 'POST', body: context }),
-  // Generic helpers used by the AI, food and vault features (these were called but never defined,
-  // so those requests always failed and fell back to offline answers).
-  get: (path) => request(path),
-  post: (path, body) => request(path, { method: 'POST', body }),
-  del: (path) => request(path, { method: 'DELETE' }),
+  // With email confirmation on, a new account has no session until the link in the email is opened.
+  async register(email, password, displayName) {
+    const { data, error } = await client().auth.signUp({ email, password, options: { data: displayName ? { displayName } : {} } });
+    if (error) throw toError(error);
+    return { user: data.user, needsConfirmation: !data.session };
+  },
+  async login(email, password) {
+    const { data, error } = await client().auth.signInWithPassword({ email, password });
+    if (error) throw toError(error);
+    return { user: data.user };
+  },
+  logout,
+  // Erases the account, its synced records and its Vault files.
+  async deleteAccount() {
+    await invoke('delete-account');
+    await logout();
+  },
+
+  async syncPull(since) {
+    // Row-level security limits this to the signed-in user's rows.
+    const { data, error, status } = await client()
+      .from('sync_records')
+      .select('collection, record_id, data, client_modified_at, deleted, server_version')
+      .gt('server_version', since)
+      .order('server_version')
+      .limit(PULL_PAGE + 1);
+    if (error) throw toError(error, status);
+    const page = data.slice(0, PULL_PAGE);
+    return { changes: page.map(fromRow), cursor: page.length ? page[page.length - 1].server_version : since, hasMore: data.length > PULL_PAGE };
+  },
+  async syncPush(changes) {
+    const { data, error, status } = await client().rpc('sync_push', { changes });
+    if (error) throw toError(error, status);
+    return data;
+  },
+
+  // Vault files live in a private bucket, in a folder named after the user. Returns the stored path.
+  async uploadFile(name, base64, contentType) {
+    const s = await session();
+    if (!s) throw new ApiError(401, 'unauthorized', 'Please sign in.');
+    const path = `${s.user.id}/${name}`;
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const { error } = await client().storage.from('vault').upload(path, bytes.buffer, { contentType });
+    if (error) throw toError(error, Number(error.statusCode) || error.status);
+    return path;
+  },
+  async deleteFile(path) {
+    const { error } = await client().storage.from('vault').remove([path]);
+    if (error) throw toError(error, Number(error.statusCode) || error.status);
+  },
+
+  foodAnalyze: (payload) => ai('food-analyze', payload),
+  chat: (payload) => ai('chat', payload),
+  exercisePlan: (context) => ai('exercise-plan', context),
 };

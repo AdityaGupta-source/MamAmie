@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
 import { KickCounterCard, ContractionTimerCard } from '../sessions/SessionCards';
 import { Icon, T } from '../../components/ui';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { useJournal, timelineFor, upcomingFrom, weightHistory } from '../../stores/journalStore';
+import { useHealth } from '../../stores/healthStore';
 import { pregnancyStatus } from '../../services/pregnancyDating';
 import { detectMissed, reviseAllMissed } from '../../services/clinicalSchedule';
 import { toDayKey, formatDayKey, addDays } from '../../services/dayKey';
@@ -16,13 +17,16 @@ import EntryDetailSheet from './EntryDetailSheet';
 import NutritionDashboard from '../food/NutritionDashboard';
 import HealthMetricsDashboard from '../health/HealthMetricsDashboard';
 import TrendChart from '../../components/TrendChart';
-import { chartLabel } from '../../services/mockHealthData';
+import { chartLabel } from '../../services/healthMetrics';
 import ExercisePlanCard from '../exercise/ExercisePlanCard';
+import { Columns, usePageStyle } from '../../components/layout';
+import CycleCard from '../cycle/CycleCard';
+import { OVERVIEW_SECTIONS, TRACK_MODES, isShielded, pregnancyTools, stageOf } from '../../models/stages';
 
-const doctor = require('../../../assets/images/doctor.jpg');
 
 const MODES = [
   { key: 'overview', label: 'Overview' },
+  { key: 'cycle', label: 'Cycle' },
   { key: 'vitals', label: 'Vitals' },
   { key: 'kicks', label: 'Fetal Movement', live: true },
   { key: 'nutrition', label: 'Nutrition & Water' },
@@ -30,8 +34,6 @@ const MODES = [
   { key: 'contractions', label: 'Contractions' },
 ];
 
-// Systolic readings for the 7-day sparkline.
-const BP_WEEK = [116, 114, 117, 115, 119, 120, 118];
 
 export default function TrackScreen({ onNavigate }) {
   const [mode, setMode] = useState('overview');
@@ -39,15 +41,21 @@ export default function TrackScreen({ onNavigate }) {
 
   const { profile } = useOnboarding();
   const journal = useJournal();
+  const health = useHealth();
   const todayKey = toDayKey();
   const [selectedKey, setSelectedKey] = useState(todayKey);
+  const page = usePageStyle();
   const [editor, setEditor] = useState(null); // { entry, preset } while the editor is open
   const [detailId, setDetailId] = useState(null);
-  const triggerShield = !!profile?.triggerShield;
-  const visibleModes = useMemo(
-    () => (triggerShield ? MODES.filter((m) => m.key !== 'kicks' && m.key !== 'contractions') : MODES),
-    [triggerShield]
+  // Each stage gets its own tabs; the Trigger Shield also hides baby-movement tabs in pregnancy.
+  const stage = stageOf(profile);
+  const triggerShield = isShielded(profile);
+  const tools = pregnancyTools(profile, pregnancyStatus(profile, todayKey));
+  const visibleModes = MODES.filter(
+    (m) => TRACK_MODES[stage].includes(m.key) && !(m.key === 'kicks' && !tools.kicks) && !(m.key === 'contractions' && !tools.contractions)
   );
+  // A stage change can remove the open tab.
+  const activeMode = visibleModes.some((m) => m.key === mode) ? mode : 'overview';
 
   const preg = pregnancyStatus(profile, selectedKey);
   const timeline = useMemo(() => timelineFor(journal, selectedKey), [journal, selectedKey]);
@@ -58,15 +66,16 @@ export default function TrackScreen({ onNavigate }) {
     setDetailId(e.id);
   };
 
-  const show = (section) => SECTIONS[mode]?.includes(section);
+  const sections = activeMode === 'overview' ? OVERVIEW_SECTIONS[stage] : SECTIONS[activeMode];
+  const show = (section) => !!sections?.includes(section) && !(section === 'kicks' && !tools.kicks);
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.scroll, page]} showsVerticalScrollIndicator={false}>
       {/* Mode tabs */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View style={styles.modeBar}>
           {visibleModes.map((m) => {
-            const active = m.key === mode;
+            const active = m.key === activeMode;
             return (
               <TouchableOpacity key={m.key} onPress={() => setMode(m.key)} style={[styles.modeTab, active && styles.modeTabActive]} activeOpacity={0.8}>
                 {m.live && <View style={[styles.dot6, { backgroundColor: Colors.secondary }]} />}
@@ -77,183 +86,83 @@ export default function TrackScreen({ onNavigate }) {
         </View>
       </ScrollView>
 
-      <CalendarCard
-        selectedKey={selectedKey}
-        onSelect={setSelectedKey}
-        dayCategories={journal.dayCategories}
-        weekPill={triggerShield ? null : preg ? `Week ${preg.week}` : null}
-      />
-
-      {mode === 'overview' && (
-        <>
-          <MissedBanner missed={missed} onOpen={openEntry} onReviseAll={() => journal.upsertEntries(reviseAllMissed(missed, todayKey))} />
-          <DayTimeline dayKey={selectedKey} items={timeline} onOpen={setDetailId} onAdd={() => setEditor({ entry: null })} />
-          <MoodCard dayKey={selectedKey} />
-          <CheckpointsCard dayKey={selectedKey} week={preg?.week ?? null} />
-          <DayWeightCard dayKey={selectedKey} />
-          <UpcomingCard entries={upcoming} onOpen={openEntry} />
-        </>
-      )}
-
-      {/* Kick count */}
-      {show('kicks') && <KickCounterCard />}
-
-      {/* Contractions (own tab only) */}
-      {mode === 'contractions' && <ContractionTimerCard />}
-
-      {/* Nutrition & Water (Phase 6) */}
-      {mode === 'nutrition' && <NutritionDashboard dayKey={selectedKey} />}
-
-      {/* Personalised movement plan */}
-      {mode === 'exercise' && <ExercisePlanCard />}
-
-      {/* Health Metrics (Phase 9) */}
-      {mode === 'vitals' && <HealthMetricsDashboard dayKey={selectedKey} />}
-
-      {/* Blood pressure */}
-      {show('bp') && (
-        <View style={[styles.card16, { padding: 24, gap: 16 }]}>
-          <View style={styles.rowBetween}>
-            <View style={{ flex: 1 }}>
-              <View style={styles.row6}>
-                <Icon name="monitor-heart" size={20} color={Colors.primary} />
-                <T v="headlineSm">Blood Pressure & Heart Rate</T>
-              </View>
-              <T v="bodySm" color={Colors.onSurfaceVariant}>Last checked 2h ago • Sitting rest position</T>
-            </View>
-            <TouchableOpacity
-              style={[styles.infoBtn, bpInfoOpen && { backgroundColor: Colors.primaryFixed }]}
-              onPress={() => setBpInfoOpen((v) => !v)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="About blood pressure in pregnancy"
-              accessibilityState={{ expanded: bpInfoOpen }}
-            >
-              <Icon name={bpInfoOpen ? 'close' : 'info-outline'} size={18} color={bpInfoOpen ? Colors.primary : Colors.onSurfaceVariant} />
-            </TouchableOpacity>
-          </View>
-          {bpInfoOpen && <BpInfo />}
-          <View style={styles.row8}>
-            <View style={styles.metric}>
-              <T v="labelSm" color={Colors.onSurfaceVariant}>Systolic / Diastolic</T>
-              <View style={[styles.baseline, { marginTop: 2 }]}>
-                <T v="headlineLg">118/76</T>
-                <T v="labelSm" color={Colors.onSurfaceVariant}>mmHg</T>
-              </View>
-              <View style={[styles.row6, { marginTop: 4 }]}>
-                <Icon name="check-circle" size={14} color={Colors.secondary} />
-                <T v="labelSm" color={Colors.secondary} style={{ fontFamily: Fonts.semibold }}>Normotensive</T>
-              </View>
-            </View>
-            <View style={styles.metric}>
-              <T v="labelSm" color={Colors.onSurfaceVariant}>Resting Maternal HR</T>
-              <View style={[styles.baseline, { marginTop: 2 }]}>
-                <T v="headlineLg">78</T>
-                <T v="labelSm" color={Colors.onSurfaceVariant}>bpm</T>
-              </View>
-              <View style={[styles.row6, { marginTop: 4 }]}>
-                <Icon name="trending-flat" size={14} color={Colors.secondary} />
-                <T v="labelSm" color={Colors.onSurfaceVariant}>Steady avg. 76-82</T>
-              </View>
-            </View>
-          </View>
-          <View style={{ gap: 4 }}>
-            <View style={styles.rowBetween}>
-              <T v="labelSm" color={Colors.onSurfaceVariant} style={{ flex: 1 }}>7-Day BP Range with Gestational Safe Threshold</T>
-              <T v="labelSm" color={Colors.secondary} style={{ fontFamily: Fonts.semibold }}>{'< 140/90 Target'}</T>
-            </View>
-            <BpChart />
-          </View>
-        </View>
-      )}
-
-      {/* Weight */}
-      {show('weight') && (
-        <VitalsWeightCard
-          history={weightHistory(journal)}
-          unit={journal.state.weightUnit}
-          onLog={() => {
-            setSelectedKey(todayKey);
-            setMode('overview');
-          }}
+      <Columns gap={16}>
+        <CalendarCard
+          selectedKey={selectedKey}
+          onSelect={setSelectedKey}
+          dayCategories={journal.dayCategories}
+          weekPill={triggerShield ? null : preg ? `Week ${preg.week}` : null}
         />
-      )}
 
-      {/* Sleep */}
-      {show('sleep') && (
-        <View style={styles.card16}>
-          <View style={styles.rowBetween}>
-            <View style={styles.row6}>
-              <Icon name="bedtime" size={18} color={Colors.primary} />
-              <T v="labelMd" color={Colors.onSurfaceVariant}>Sleep & Recovery</T>
-            </View>
-            <T v="labelSm" color={Colors.primary} style={{ fontFamily: Fonts.semibold }}>88% Quality</T>
-          </View>
-          <View style={[styles.baseline, { marginTop: 8 }]}>
-            <T v="headlineLg">7h 45m</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant} style={{ marginLeft: 4 }}>last night</T>
-          </View>
-          <View style={styles.sleepPill}>
-            <View style={styles.sleepIcon}><Icon name="airline-seat-flat" size={16} color={Colors.secondary} /></View>
-            <View style={{ flex: 1 }}>
-              <T v="labelSm" style={{ fontFamily: Fonts.semibold }}>Left-Side Sleeping: 68%</T>
-              <T v="bodySm" color={Colors.onSurfaceVariant} style={{ fontSize: 11, lineHeight: 14 }}>
-                Optimizes uterine blood flow & kidney filtration
-              </T>
-            </View>
-          </View>
-          <View style={[styles.rowBetween, { paddingTop: 8 }]}>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>Deep Sleep: 1h 40m</T>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>REM: 2h 05m</T>
-          </View>
-        </View>
-      )}
+        {activeMode === 'overview' && (
+          <>
+            <MissedBanner missed={missed} onOpen={openEntry} onReviseAll={() => journal.upsertEntries(reviseAllMissed(missed, todayKey))} />
+            <DayTimeline dayKey={selectedKey} items={timeline} onOpen={setDetailId} onAdd={() => setEditor({ entry: null })} />
+            <MoodCard dayKey={selectedKey} />
+            <CheckpointsCard dayKey={selectedKey} week={preg?.week ?? null} />
+            <DayWeightCard dayKey={selectedKey} />
+            <UpcomingCard entries={upcoming} onOpen={openEntry} />
+          </>
+        )}
 
-      {/* Doctor sync */}
-      {show('doctor') && (
-        <View style={[styles.card16, { backgroundColor: Colors.surfaceContainerHigh, gap: 16 }]}>
-          <View style={styles.row8}>
-            <Image source={doctor} style={styles.docImg} />
-            <View style={{ flex: 1 }}>
-              <View style={styles.row6}>
-                <T v="labelLg">Dr. Allison Chen, MD</T>
-                <Icon name="verified" size={16} color={Colors.secondary} />
+        {/* Cycle (planning) */}
+        {show('cycle') && <CycleCard />}
+
+        {/* Kick count */}
+        {show('kicks') && <KickCounterCard />}
+
+        {/* Contractions (own tab only) */}
+        {activeMode === 'contractions' && <ContractionTimerCard />}
+
+        {/* Nutrition & Water (Phase 6) */}
+        {activeMode === 'nutrition' && <NutritionDashboard dayKey={selectedKey} />}
+
+        {/* Personalised movement plan */}
+        {activeMode === 'exercise' && <ExercisePlanCard />}
+
+        {/* Health Metrics (Phase 9) */}
+        {activeMode === 'vitals' && <HealthMetricsDashboard dayKey={selectedKey} />}
+
+        {/* Blood pressure: the user's own readings only */}
+        {show('bp') && <BpCard readings={health.readingsFor('bp')} latestHr={health.latestFor('hr')} infoOpen={bpInfoOpen} onToggleInfo={() => setBpInfoOpen((v) => !v)} onLog={() => setMode('vitals')} />}
+
+        {/* Weight */}
+        {show('weight') && (
+          <VitalsWeightCard
+            history={weightHistory(journal)}
+            unit={journal.state.weightUnit}
+            onLog={() => {
+              setSelectedKey(todayKey);
+              setMode('overview');
+            }}
+          />
+        )}
+
+        {/* Sleep, from a logged reading or the smartwatch; hidden until there is any */}
+        {show('sleep') && <SleepCard health={health} />}
+
+        {/* Quick entry */}
+        {show('quick') && (
+          <View>
+            <View style={[styles.rowBetween, { marginBottom: 4, paddingHorizontal: 4 }]}>
+              <T v="labelSm" color={Colors.onSurfaceVariant} style={{ fontFamily: Fonts.semibold, letterSpacing: 1 }}>QUICK TELEMETRY ENTRY</T>
               </View>
-              <View style={styles.row6}>
-                <View style={[styles.dot8, { backgroundColor: Colors.secondary }]} />
-                <T v="bodySm" color={Colors.onSurfaceVariant}>Live Sync Active • Last push 14m ago</T>
-              </View>
-            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 4, paddingVertical: 4 }}>
+              {[
+                ['healing', '+ Symptoms', { category: 'symptom' }],
+                ['water-drop', '+ Blood Glucose', { category: 'test', title: 'Blood glucose check' }],
+                ['mood', '+ Journal note', { category: 'journal' }],
+                ['local-drink', '+ Water 250ml', null, 'log'],
+              ].map(([icon, label, preset, go]) => (
+                <TouchableOpacity key={label} style={styles.chip} onPress={() => (go ? onNavigate?.(go) : setEditor({ entry: null, preset }))} activeOpacity={0.8}>
+                  <Icon name={icon} size={18} color={Colors.primary} />
+                  <T v="labelMd" style={{ fontFamily: Fonts.medium }}>{label}</T>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           </View>
-          <TouchableOpacity style={styles.pdfBtn} activeOpacity={0.85}>
-            <Icon name="picture-as-pdf" size={18} color={Colors.onPrimary} />
-            <T v="labelMd" color={Colors.onPrimary}>Export 30-Day PDF Summary</T>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Quick entry */}
-      {show('quick') && (
-        <View>
-          <View style={[styles.rowBetween, { marginBottom: 4, paddingHorizontal: 4 }]}>
-            <T v="labelSm" color={Colors.onSurfaceVariant} style={{ fontFamily: Fonts.semibold, letterSpacing: 1 }}>QUICK TELEMETRY ENTRY</T>
-            <T v="labelSm" color={Colors.primary}>Edit Favorites</T>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 4, paddingVertical: 4 }}>
-            {[
-              ['healing', '+ Symptoms', { category: 'symptom' }],
-              ['water-drop', '+ Blood Glucose', { category: 'test', title: 'Blood glucose check' }],
-              ['mood', '+ Journal note', { category: 'journal' }],
-              ['local-drink', '+ Water 250ml', null, 'log'],
-            ].map(([icon, label, preset, go]) => (
-              <TouchableOpacity key={label} style={styles.chip} onPress={() => (go ? onNavigate?.(go) : setEditor({ entry: null, preset }))} activeOpacity={0.8}>
-                <Icon name={icon} size={18} color={Colors.primary} />
-                <T v="labelMd" style={{ fontFamily: Fonts.medium }}>{label}</T>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      )}
+        )}
+      </Columns>
 
       <EntryEditorSheet visible={!!editor} entry={editor?.entry || null} preset={editor?.preset} dayKey={selectedKey} onClose={() => setEditor(null)} />
       <EntryDetailSheet
@@ -291,9 +200,10 @@ function BpInfo() {
   );
 }
 
+// Overview cards come from OVERVIEW_SECTIONS for the stage.
 const SECTIONS = {
-  overview: ['kicks', 'bp', 'sleep', 'doctor', 'quick'],
-  vitals: ['weight', 'doctor'],
+  cycle: ['cycle'],
+  vitals: ['weight'],
   kicks: ['kicks'],
   nutrition: ['weight', 'quick'],
   contractions: [],
@@ -352,20 +262,109 @@ function VitalsWeightCard({ history, unit, onLog }) {
   );
 }
 
-function BpChart() {
-  const today = toDayKey();
-  const points = BP_WEEK.map((v, i) => {
-    const k = addDays(today, i - (BP_WEEK.length - 1));
-    return { id: k, label: i === BP_WEEK.length - 1 ? 'Today' : chartLabel(k, 'week'), value: v, value2: Math.round(v * 0.64) };
-  });
+function BpCard({ readings, latestHr, infoOpen, onToggleInfo, onLog }) {
+  const latest = readings[0];
+  const start = addDays(toDayKey(), -6);
+  const week = readings
+    .filter((r) => r.dayKey >= start)
+    .sort((a, b) => a.dayKey.localeCompare(b.dayKey) || (a.createdAt || 0) - (b.createdAt || 0))
+    .map((r) => ({ id: r.id, label: chartLabel(r.dayKey, 'week'), value: r.systolic, value2: r.diastolic }));
+  const high = latest && (latest.systolic >= 140 || latest.diastolic >= 90);
+
   return (
-    <TrendChart
-      points={points}
-      unit="mmHg"
-      height={170}
-      limits={[{ value: 140, label: '140 limit' }, { value: 90, label: '90 limit' }]}
-      series={[{ name: 'Systolic (top)', color: Colors.primary }, { name: 'Diastolic (bottom)', color: Colors.secondary }]}
-    />
+    <View style={[styles.card16, { padding: 24, gap: 16 }]}>
+      <View style={styles.rowBetween}>
+        <View style={{ flex: 1 }}>
+          <View style={styles.row6}>
+            <Icon name="monitor-heart" size={20} color={Colors.primary} />
+            <T v="headlineSm">Blood Pressure & Heart Rate</T>
+          </View>
+          <T v="bodySm" color={Colors.onSurfaceVariant}>
+            {latest ? `Last reading ${formatDayKey(latest.dayKey, { short: true })}` : 'No readings yet'}
+          </T>
+        </View>
+        <TouchableOpacity
+          style={[styles.infoBtn, infoOpen && { backgroundColor: Colors.primaryFixed }]}
+          onPress={onToggleInfo}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="About blood pressure"
+          accessibilityState={{ expanded: infoOpen }}
+        >
+          <Icon name={infoOpen ? 'close' : 'info-outline'} size={18} color={infoOpen ? Colors.primary : Colors.onSurfaceVariant} />
+        </TouchableOpacity>
+      </View>
+      {infoOpen && <BpInfo />}
+
+      {latest ? (
+        <>
+          <View style={styles.row8}>
+            <View style={styles.metric}>
+              <T v="labelSm" color={Colors.onSurfaceVariant}>Systolic / Diastolic</T>
+              <View style={[styles.baseline, { marginTop: 2 }]}>
+                <T v="headlineLg">{latest.systolic}/{latest.diastolic}</T>
+                <T v="labelSm" color={Colors.onSurfaceVariant}>mmHg</T>
+              </View>
+              <View style={[styles.row6, { marginTop: 4 }]}>
+                <Icon name={high ? 'warning' : 'check-circle'} size={14} color={high ? Colors.error : Colors.secondary} />
+                <T v="labelSm" color={high ? Colors.error : Colors.secondary} style={{ fontFamily: Fonts.semibold }}>{high ? 'High: talk to your doctor' : 'Below 140/90'}</T>
+              </View>
+            </View>
+            <View style={styles.metric}>
+              <T v="labelSm" color={Colors.onSurfaceVariant}>Heart rate</T>
+              <View style={[styles.baseline, { marginTop: 2 }]}>
+                <T v="headlineLg">{latestHr?.value ?? '—'}</T>
+                <T v="labelSm" color={Colors.onSurfaceVariant}>bpm</T>
+              </View>
+            </View>
+          </View>
+          {week.length > 0 && (
+            <View style={{ gap: 4 }}>
+              <T v="labelSm" color={Colors.onSurfaceVariant}>Your readings this week</T>
+              <TrendChart
+                points={week}
+                unit="mmHg"
+                height={170}
+                limits={[{ value: 140, label: '140 limit' }, { value: 90, label: '90 limit' }]}
+                series={[{ name: 'Systolic (top)', color: Colors.primary }, { name: 'Diastolic (bottom)', color: Colors.secondary }]}
+              />
+            </View>
+          )}
+        </>
+      ) : (
+        <T v="bodySm" color={Colors.onSurfaceVariant}>
+          Log a reading from a home monitor or your clinic to start your trend.
+        </T>
+      )}
+      <TouchableOpacity style={styles.pdfBtn} onPress={onLog} activeOpacity={0.85}>
+        <Icon name="add" size={18} color={Colors.onPrimary} />
+        <T v="labelMd" color={Colors.onPrimary}>Log a reading</T>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function SleepCard({ health }) {
+  const logged = health.latestFor('sleep');
+  const days = health.state.wearableDays || {};
+  const lastDay = Object.keys(days).sort().reverse().find((k) => days[k]?.sleepMinutes != null);
+  const minutes = logged ? Math.round(logged.value * 60) : lastDay ? days[lastDay].sleepMinutes : null;
+  if (minutes == null) return null;
+  const dayKey = logged ? logged.dayKey : lastDay;
+  return (
+    <View style={styles.card16}>
+      <View style={styles.rowBetween}>
+        <View style={styles.row6}>
+          <Icon name="bedtime" size={18} color={Colors.primary} />
+          <T v="labelMd" color={Colors.onSurfaceVariant}>Sleep</T>
+        </View>
+        <T v="labelSm" color={Colors.onSurfaceVariant}>{logged ? 'Logged' : 'Smartwatch'} • {formatDayKey(dayKey, { short: true })}</T>
+      </View>
+      <View style={[styles.baseline, { marginTop: 8 }]}>
+        <T v="headlineLg">{Math.floor(minutes / 60)}h {String(minutes % 60).padStart(2, '0')}m</T>
+      </View>
+      <T v="bodySm" color={Colors.onSurfaceVariant} style={{ marginTop: 4 }}>7–9 hours is a healthy target for most adults.</T>
+    </View>
   );
 }
 
@@ -377,7 +376,6 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   baseline: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
   dot6: { width: 6, height: 6, borderRadius: 3 },
-  dot8: { width: 8, height: 8, borderRadius: 4 },
   modeBar: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: Radius.full, backgroundColor: Colors.surfaceContainerHigh },
   modeTab: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingVertical: 7, borderRadius: Radius.full },
   modeTabActive: { backgroundColor: Colors.primary, ...Shadow.sm },
@@ -392,9 +390,6 @@ const styles = StyleSheet.create({
   chart: { height: 112, borderRadius: 16, backgroundColor: Colors.surfaceContainerLow, padding: 8, justifyContent: 'center' },
   weightBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 12, height: 64 },
   weightBar: { width: '70%', borderRadius: 4, backgroundColor: Colors.secondaryContainer },
-  sleepPill: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 12, backgroundColor: Colors.surfaceContainerLow },
-  sleepIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.secondaryFixed, alignItems: 'center', justifyContent: 'center' },
-  docImg: { width: 48, height: 48, borderRadius: 24 },
   pdfBtn: {
     minHeight: 48,
     borderRadius: Radius.full,

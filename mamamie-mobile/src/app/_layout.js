@@ -13,6 +13,7 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { Colors } from '../constants/theme';
+import '../services/webSetup';
 import { OnboardingProvider, useOnboarding } from '../stores/onboardingStore';
 import { HydrationProvider } from '../stores/hydrationStore';
 import { JournalProvider } from '../stores/journalStore';

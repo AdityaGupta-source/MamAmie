@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Alert,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -64,6 +65,9 @@ export default function ScanReportModal({ visible, onClose, onApplyVitals }) {
         { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG }
       );
       setImageUri(manipulated.uri);
+
+      // No on-device text reader in the browser: show the photo so values can be typed from it.
+      if (Platform.OS === 'web') return;
 
       const ocrResult = await recognizeTextWithMlKit(manipulated.uri);
       const extractedText = ocrResult?.text || '';
@@ -160,7 +164,7 @@ export default function ScanReportModal({ visible, onClose, onApplyVitals }) {
           <Text style={styles.topTitle}>Scan Lab Report</Text>
           <View style={styles.offlineBadge}>
             <Ionicons name="shield-checkmark" size={12} color={Colors.secondary} />
-            <Text style={styles.offlineBadgeText}>On-Device</Text>
+            <Text style={styles.offlineBadgeText}>{Platform.OS === 'web' ? 'Type values' : 'On-Device'}</Text>
           </View>
         </View>
 
@@ -188,7 +192,7 @@ export default function ScanReportModal({ visible, onClose, onApplyVitals }) {
                   </View>
                   <Text style={styles.placeholderTitle}>Align Lab Report or BP Screen</Text>
                   <Text style={styles.placeholderSub}>
-                    Keep text well-lit and flat for instant offline recognition
+                    {Platform.OS === 'web' ? 'Add a photo, then type the values from it below' : 'Keep text well-lit and flat for instant offline recognition'}
                   </Text>
                 </View>
               )}
@@ -206,9 +210,11 @@ export default function ScanReportModal({ visible, onClose, onApplyVitals }) {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity style={styles.sampleLink} onPress={handleRunSampleScan}>
-              <Text style={styles.sampleLinkText}>Test auto-fill with sample lab report</Text>
-            </TouchableOpacity>
+            {Platform.OS !== 'web' && (
+              <TouchableOpacity style={styles.sampleLink} onPress={handleRunSampleScan}>
+                <Text style={styles.sampleLinkText}>Test auto-fill with sample lab report</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Extracted Vitals Preview Card */}

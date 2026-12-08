@@ -1,8 +1,8 @@
 // Phase 6: Maternal Food & Nutrition AI Service.
-// Prefers the authenticated MamAmie backend (`POST /ai/food-analyze`), falls back to
+// Prefers the signed-in Supabase `ai` function, falls back to
 // direct Gemini API (when EXPO_PUBLIC_GEMINI_API_KEY is set for demo), and finally
 // falls back to deterministic rule-based maternal nutrition estimates offline.
-import { api, hasTokens } from './api';
+import { api, hasSession } from './api';
 
 const CANDIDATE_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 const TIMEOUT_MS = 12000;
@@ -214,9 +214,9 @@ async function callDirectGemini({ imageBase64, mimeType, description, dietaryPre
 
 export async function analyzeFoodMeal({ imageBase64, mimeType = 'image/jpeg', description, dietaryPreference, sampleId }) {
   // 1. Prefer authenticated backend so API keys remain server-side
-  if (!sampleId && (await hasTokens())) {
+  if (!sampleId && (await hasSession())) {
     try {
-      const res = await api.post('/ai/food-analyze', {
+      const res = await api.foodAnalyze({
         ...(imageBase64 ? { imageBase64, mimeType } : {}),
         ...(description ? { description } : {}),
         ...(dietaryPreference ? { dietaryPreference } : {}),
@@ -247,9 +247,9 @@ export async function askMaternalAssistant({ messages, contextSnapshot }) {
   }));
 
   // 1. Prefer authenticated backend so API keys remain server-side
-  if (await hasTokens()) {
+  if (await hasSession()) {
     try {
-      const res = await api.post('/ai/chat', {
+      const res = await api.chat({
         messages: recentTurns,
         ...(contextSnapshot ? { contextSnapshot } : {}),
       });
@@ -264,6 +264,7 @@ export async function askMaternalAssistant({ messages, contextSnapshot }) {
   if (key) {
     const contextLines = [];
     if (contextSnapshot?.stage) contextLines.push(`Stage: ${contextSnapshot.stage}`);
+    if (contextSnapshot?.stage === 'loss') contextLines.push('The user recently had a pregnancy loss. Be gentle and unhurried; focus on her recovery and feelings.');
     if (contextSnapshot?.gestationalWeek != null) contextLines.push(`Week: ${contextSnapshot.gestationalWeek}`);
     if (contextSnapshot?.trimester != null) contextLines.push(`Trimester: ${contextSnapshot.trimester}`);
     if (contextSnapshot?.dietaryPreference) contextLines.push(`Diet: ${contextSnapshot.dietaryPreference}`);
@@ -320,9 +321,10 @@ export async function askMaternalAssistant({ messages, contextSnapshot }) {
   }
 
   // 3. Offline fallback
+  const babyMovement = contextSnapshot?.stage === 'pregnant' && !contextSnapshot?.triggerShield ? ', or reduced baby movement' : '';
   return {
     source: 'offline',
-    reply: `I am currently offline or unable to reach the assistant service. If you have any urgent symptoms (bleeding, severe headache with vision changes, chest pain, trouble breathing, or reduced baby movement), please contact your OB-GYN, midwife, or emergency services (112) right away.\n\n${ASK_DISCLAIMER}`,
+    reply: `I am currently offline or unable to reach the assistant service. If you have any urgent symptoms (heavy bleeding, severe headache with vision changes, chest pain, trouble breathing${babyMovement}), please contact your doctor, midwife, or emergency services (112) right away.\n\n${ASK_DISCLAIMER}`,
     disclaimer: ASK_DISCLAIMER,
   };
 }

@@ -7,8 +7,29 @@ import Sheet from '../../components/Sheet';
 import ScanReportModal from '../../components/ScanReportModal';
 import { useHealth } from '../../stores/healthStore';
 import TrendChart from '../../components/TrendChart';
-import { HEALTH_METRICS, getDemoSeries, chartLabel } from '../../services/mockHealthData';
-import { toDayKey, formatDayKey } from '../../services/dayKey';
+import { HEALTH_METRICS, chartLabel } from '../../services/healthMetrics';
+import { toDayKey, formatDayKey, addDays } from '../../services/dayKey';
+
+const SOURCE_LABEL = { manual: 'Logged', ocr: 'Scanned', healthConnect: 'Smartwatch' };
+
+function Stat({ label, value, unit, source }) {
+  const has = value != null && value !== '';
+  return (
+    <View style={styles.statCard}>
+      <View style={styles.rowBetween}>
+        <T v="labelSm" color={Colors.onSurfaceVariant}>{label}</T>
+        {has && <Pill label={SOURCE_LABEL[source] || 'Logged'} bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} />}
+      </View>
+      {has ? (
+        <T v="headlineMd">
+          {value} <T v="labelSm" color={Colors.onSurfaceVariant}>{unit}</T>
+        </T>
+      ) : (
+        <T v="bodySm" color={Colors.onSurfaceVariant}>Not logged yet</T>
+      )}
+    </View>
+  );
+}
 
 const RANGES = [
   { key: 'day', label: 'Day' },
@@ -25,9 +46,9 @@ export default function HealthMetricsDashboard({ dayKey }) {
   const [manualOpen, setManualOpen] = useState(false);
   const [ocrOpen, setOcrOpen] = useState(false);
 
-  const [sysInput, setSysInput] = useState('118');
-  const [diaInput, setDiaInput] = useState('76');
-  const [valInput, setValInput] = useState('74');
+  const [sysInput, setSysInput] = useState('');
+  const [diaInput, setDiaInput] = useState('');
+  const [valInput, setValInput] = useState('');
 
   const metricInfo = useMemo(
     () => HEALTH_METRICS.find((m) => m.key === selectedMetric) || HEALTH_METRICS[0],
@@ -35,30 +56,49 @@ export default function HealthMetricsDashboard({ dayKey }) {
   );
 
   const manualReadings = health.readingsFor(selectedMetric);
-  const demoPoints = useMemo(
-    () => getDemoSeries(selectedMetric, range, anchorDay),
-    [selectedMetric, range, anchorDay]
-  );
+  const wearableDays = health.state.wearableDays;
 
-  // Combine demo series with latest manual points (manual points stay clearly labeled; never mixed silently)
+  // Only the user's own data: logged or scanned readings, plus daily smartwatch totals for sleep and steps.
   const chartPoints = useMemo(() => {
-    if (manualReadings.length >= 2) {
-      const count = range === 'month' ? 14 : 7;
-      return manualReadings
-        .slice(0, count)
-        .reverse()
-        .map((r) => ({
-          id: r.id,
-          label: chartLabel(r.dayKey, range === 'day' ? 'month' : range),
-          value: r.systolic ?? r.value ?? 0,
-          value2: selectedMetric === 'bp' ? r.diastolic : null,
-          isDemo: false,
-        }));
+    const span = range === 'day' ? 1 : range === 'week' ? 7 : 30;
+    const start = addDays(anchorDay, -(span - 1));
+    const inWindow = (k) => k >= start && k <= anchorDay;
+    const points = manualReadings
+      .filter((r) => inWindow(r.dayKey))
+      .sort((a, b) => a.dayKey.localeCompare(b.dayKey) || (a.createdAt || 0) - (b.createdAt || 0))
+      .map((r) => ({
+        id: r.id,
+        dayKey: r.dayKey,
+        label: range === 'day' && r.createdAt ? new Date(r.createdAt).toTimeString().slice(0, 5) : chartLabel(r.dayKey, range === 'month' ? 'month' : 'week'),
+        value: r.systolic ?? r.value ?? 0,
+        value2: selectedMetric === 'bp' ? r.diastolic : null,
+      }));
+    if ((selectedMetric === 'sleep' || selectedMetric === 'steps') && range !== 'day') {
+      const field = selectedMetric === 'sleep' ? 'sleepMinutes' : 'steps';
+      const logged = new Set(points.map((p) => p.dayKey));
+      for (const [dayKey, d] of Object.entries(wearableDays || {})) {
+        if (!inWindow(dayKey) || logged.has(dayKey) || d?.[field] == null) continue;
+        const value = field === 'sleepMinutes' ? Math.round((d.sleepMinutes / 60) * 10) / 10 : d.steps;
+        points.push({ id: `hc-${dayKey}`, dayKey, label: chartLabel(dayKey, range), value, value2: null });
+      }
+      points.sort((a, b) => a.dayKey.localeCompare(b.dayKey));
     }
-    return demoPoints.map((p) => ({ ...p, value2: selectedMetric === 'bp' ? p.diastolic : null }));
-  }, [manualReadings, demoPoints, range, selectedMetric]);
+    return points;
+  }, [manualReadings, wearableDays, range, selectedMetric, anchorDay]);
+
+  // Latest value for a stat card, from readings or the smartwatch.
+  const latestWearable = (field) => {
+    const day = Object.keys(wearableDays || {}).sort().reverse().find((k) => wearableDays[k]?.[field] != null);
+    return day ? wearableDays[day][field] : null;
+  };
+  const sleepHrs = health.latestFor('sleep')?.value ?? (latestWearable('sleepMinutes') != null ? Math.round((latestWearable('sleepMinutes') / 60) * 10) / 10 : null);
+  const latestSpo2 = health.latestFor('spo2');
+
+  const num = (v) => (v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : null);
+  const canSave = selectedMetric === 'bp' ? num(sysInput) != null && num(diaInput) != null : num(valInput) != null;
 
   const handleSaveManual = () => {
+    if (!canSave) return;
     if (selectedMetric === 'bp') {
       health.addReading({
         metric: 'bp',
@@ -76,6 +116,9 @@ export default function HealthMetricsDashboard({ dayKey }) {
         dayKey: anchorDay,
       });
     }
+    setSysInput('');
+    setDiaInput('');
+    setValInput('');
     setManualOpen(false);
   };
 
@@ -109,7 +152,7 @@ export default function HealthMetricsDashboard({ dayKey }) {
       <View style={styles.safetyBanner}>
         <Icon name="health-and-safety" size={18} color={Colors.primary} />
         <T v="bodySm" color={Colors.onSurfaceVariant} style={{ flex: 1 }}>
-          Wearables don’t monitor fetal heart rate or diagnose preeclampsia. Demo values are shown until you log manual readings.
+          Only your own readings appear here: log them, scan a BP monitor, or connect a smartwatch. Wearables can’t diagnose conditions such as preeclampsia.
         </T>
       </View>
 
@@ -150,9 +193,9 @@ export default function HealthMetricsDashboard({ dayKey }) {
             <T v="bodySm" color={Colors.onSurfaceVariant}>{metricInfo.refBand}</T>
           </View>
           <Pill
-            label={manualReadings.length >= 2 ? 'Manual' : 'Demo'}
-            bg={manualReadings.length >= 2 ? Colors.secondaryContainer : Colors.surfaceContainerLow}
-            color={manualReadings.length >= 2 ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
+            label={`${chartPoints.length} reading${chartPoints.length === 1 ? '' : 's'}`}
+            bg={chartPoints.length ? Colors.secondaryContainer : Colors.surfaceContainerLow}
+            color={chartPoints.length ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
           />
         </View>
 
@@ -175,69 +218,39 @@ export default function HealthMetricsDashboard({ dayKey }) {
         {/* SVG Trend Chart with Non-Diagnostic Reference Band */}
         <View style={styles.chartBox}>
           <T v="labelSm" color={Colors.onSurfaceVariant}>{metricInfo.unit}</T>
-          <TrendChart
-            points={chartPoints}
-            unit={metricInfo.unit}
-            band={metricInfo.band}
-            limits={metricInfo.limits}
-            series={metricInfo.series ? [{ name: metricInfo.series[0], color: Colors.primary }, { name: metricInfo.series[1], color: Colors.secondary }] : [{ name: metricInfo.label, color: Colors.primary }]}
-          />
+          {chartPoints.length ? (
+            <TrendChart
+              points={chartPoints}
+              unit={metricInfo.unit}
+              band={metricInfo.band}
+              limits={metricInfo.limits}
+              series={metricInfo.series ? [{ name: metricInfo.series[0], color: Colors.primary }, { name: metricInfo.series[1], color: Colors.secondary }] : [{ name: metricInfo.label, color: Colors.primary }]}
+            />
+          ) : (
+            <View style={styles.emptyChart}>
+              <Icon name={metricInfo.icon} size={26} color={Colors.outline} />
+              <T v="bodySm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center' }}>
+                No {metricInfo.label.toLowerCase()} readings in this period yet. Tap “Log Reading” to add one.
+              </T>
+            </View>
+          )}
         </View>
       </View>
 
-      {/* Stat Cards Grid */}
+      {/* Latest values: only what the user logged, scanned or synced. */}
       <View style={styles.grid}>
-        <View style={styles.statCard}>
-          <View style={styles.rowBetween}>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>Blood Pressure</T>
-            <Pill
-              label={latestBp ? (latestBp.source === 'ocr' ? 'OCR' : 'Manual') : 'Demo'}
-              bg={latestBp ? Colors.secondaryContainer : Colors.surfaceContainerLow}
-              color={latestBp ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
-            />
-          </View>
-          <T v="headlineMd">
-            {latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : '118/76'} <T v="labelSm" color={Colors.onSurfaceVariant}>mmHg</T>
-          </T>
-        </View>
-
-        <View style={styles.statCard}>
-          <View style={styles.rowBetween}>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>Resting HR</T>
-            <Pill
-              label={latestHr ? 'Manual' : 'Demo'}
-              bg={latestHr ? Colors.secondaryContainer : Colors.surfaceContainerLow}
-              color={latestHr ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
-            />
-          </View>
-          <T v="headlineMd">
-            {latestHr ? latestHr.value : '74'} <T v="labelSm" color={Colors.onSurfaceVariant}>bpm</T>
-          </T>
-        </View>
-
-        <View style={styles.statCard}>
-          <View style={styles.rowBetween}>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>SpO2</T>
-            <Pill label="Demo" bg={Colors.surfaceContainerLow} color={Colors.onSurfaceVariant} />
-          </View>
-          <T v="headlineMd">98 <T v="labelSm" color={Colors.onSurfaceVariant}>%</T></T>
-        </View>
-
-        <View style={styles.statCard}>
-          <View style={styles.rowBetween}>
-            <T v="labelSm" color={Colors.onSurfaceVariant}>Sleep</T>
-            <Pill label="Demo" bg={Colors.surfaceContainerLow} color={Colors.onSurfaceVariant} />
-          </View>
-          <T v="headlineMd">7.7 <T v="labelSm" color={Colors.onSurfaceVariant}>hrs</T></T>
-        </View>
+        <Stat label="Blood Pressure" value={latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : null} unit="mmHg" source={latestBp?.source} />
+        <Stat label="Resting HR" value={latestHr?.value ?? latestWearable('restingHr')} unit="bpm" source={latestHr?.source || (latestWearable('restingHr') != null ? 'healthConnect' : null)} />
+        <Stat label="SpO2" value={latestSpo2?.value} unit="%" source={latestSpo2?.source} />
+        <Stat label="Sleep" value={sleepHrs} unit="hrs" source={health.latestFor('sleep')?.source || (sleepHrs != null ? 'healthConnect' : null)} />
       </View>
 
       {/* Manual Readings History */}
       <View style={styles.card}>
-        <T v="headlineSm">Manual {metricInfo.label} Readings ({manualReadings.length})</T>
+        <T v="headlineSm">Your {metricInfo.label} Readings ({manualReadings.length})</T>
         {manualReadings.length === 0 ? (
           <T v="bodySm" color={Colors.onSurfaceVariant}>
-            No manual readings saved yet. Tap “Log Reading” or “Scan BP (OCR)” to record yours.
+            No readings saved yet. Tap “Log Reading” or “Scan BP (OCR)” to record yours.
           </T>
         ) : (
           manualReadings.slice(0, 8).map((r) => (
@@ -247,7 +260,7 @@ export default function HealthMetricsDashboard({ dayKey }) {
                   {r.metric === 'bp' ? `${r.systolic}/${r.diastolic} mmHg` : `${r.value} ${r.unit}`}
                 </T>
                 <T v="bodySm" color={Colors.onSurfaceVariant}>
-                  {formatDayKey(r.dayKey)} • {r.source === 'ocr' ? 'OCR Scan' : 'Manual'}
+                  {formatDayKey(r.dayKey)} • {SOURCE_LABEL[r.source] || 'Manual'}
                 </T>
               </View>
               <TouchableOpacity onPress={() => health.deleteReading(r.id)} hitSlop={8}>
@@ -264,7 +277,7 @@ export default function HealthMetricsDashboard({ dayKey }) {
           <View style={styles.row8}>
             <TextInput
               style={[styles.input, { flex: 1 }]}
-              placeholder="Systolic (118)"
+              placeholder="Systolic (top)"
               keyboardType="numeric"
               value={sysInput}
               onChangeText={setSysInput}
@@ -272,7 +285,7 @@ export default function HealthMetricsDashboard({ dayKey }) {
             <T v="headlineSm">/</T>
             <TextInput
               style={[styles.input, { flex: 1 }]}
-              placeholder="Diastolic (76)"
+              placeholder="Diastolic (bottom)"
               keyboardType="numeric"
               value={diaInput}
               onChangeText={setDiaInput}
@@ -287,7 +300,7 @@ export default function HealthMetricsDashboard({ dayKey }) {
             onChangeText={setValInput}
           />
         )}
-        <PrimaryButton label="Save Reading" onPress={handleSaveManual} />
+        <PrimaryButton label="Save Reading" onPress={handleSaveManual} disabled={!canSave} />
       </Sheet>
 
       <ScanReportModal visible={ocrOpen} onClose={() => setOcrOpen(false)} onApplyVitals={handleApplyOcr} />
@@ -297,6 +310,7 @@ export default function HealthMetricsDashboard({ dayKey }) {
 
 const styles = StyleSheet.create({
   wrap: { gap: 14 },
+  emptyChart: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 32, paddingHorizontal: 16 },
   safetyBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',

@@ -2,13 +2,14 @@ import React from 'react';
 import { View, Switch } from 'react-native';
 import { Colors } from '../../constants/theme';
 import { T, Icon } from '../../components/ui';
-import { ChoiceCard, RadioRow, DateField, ChipGroup, FieldLabel } from '../../components/forms';
+import { ChoiceCard, RadioRow, DateField, ChipGroup, FieldLabel, CountStepper } from '../../components/forms';
 import { STAGES, DATING_METHODS, CARE_STATUSES } from '../../models/onboarding';
 import { pregnancyStatus, TRIMESTER_NAMES } from '../../services/pregnancyDating';
 import { formatDayKey, fromDayKey, toDayKey, daysBetween } from '../../services/dayKey';
 import { StepIntro, SectionCard, InfoPill } from './StepLayout';
 import { withArticle } from '../home/JourneyCard';
 import { dateLimits } from './validation';
+import { cycleStatus, CYCLE_LENGTH_RANGE } from '../../services/cycle';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -23,6 +24,7 @@ function dateHint(key, future) {
 export default function JourneyStep({ draft, set }) {
   const lim = dateLimits();
   const status = pregnancyStatus({ ...draft, stage: 'pregnant' });
+  const cycle = draft.stage === 'planning' && draft.trackCycle ? cycleStatus(draft) : null;
 
   return (
     <View style={{ gap: 20 }}>
@@ -75,7 +77,7 @@ export default function JourneyStep({ draft, set }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <T v="labelLg">Track my menstrual cycle</T>
-              <T v="bodySm" color={Colors.onSurfaceVariant}>Log periods and symptoms in your calendar.</T>
+              <T v="bodySm" color={Colors.onSurfaceVariant}>See your cycle day, next period and fertile window.</T>
             </View>
             <Switch
               value={draft.trackCycle}
@@ -84,6 +86,25 @@ export default function JourneyStep({ draft, set }) {
               thumbColor={draft.trackCycle ? Colors.primary : '#fff'}
             />
           </View>
+          {draft.trackCycle && (
+            <>
+              <DateField label="First day of your last period" optional hint={dateHint(draft.lastPeriodDate, false)} value={draft.lastPeriodDate} onChange={(k) => set({ lastPeriodDate: k })} minKey={lim.lastPeriod.min} maxKey={lim.lastPeriod.max} />
+              <CountStepper label="Usual cycle length (days)" value={draft.cycleLength || 28} onChange={(v) => set({ cycleLength: v })} min={CYCLE_LENGTH_RANGE[0]} max={CYCLE_LENGTH_RANGE[1]} />
+              {cycle && (
+                <InfoPill icon="event" tone="secondary" text={`Cycle day ${cycle.day}. Next period expected around ${formatDayKey(cycle.nextPeriod, { short: true })}.`} />
+              )}
+            </>
+          )}
+        </SectionCard>
+      )}
+
+      {draft.stage === 'loss' && (
+        <SectionCard title="We’re so sorry for your loss" icon="local-florist">
+          <T v="bodySm" color={Colors.onSurfaceVariant}>
+            MamAmie will keep baby milestones, size comparisons and kick prompts out of view, and focus on your recovery and wellbeing.
+          </T>
+          <DateField label="When did it happen?" optional value={draft.lossDate} onChange={(k) => set({ lossDate: k })} minKey={lim.childbirth.min} maxKey={lim.childbirth.max} />
+          <InfoPill icon="favorite-border" tone="tertiary" text="Only if you want to share it. We use it to suggest a follow-up checkup." />
         </SectionCard>
       )}
 
@@ -95,7 +116,7 @@ export default function JourneyStep({ draft, set }) {
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 }}>
         <Icon name="lock-outline" size={16} color={Colors.onSurfaceVariant} />
-        <T v="labelSm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center' }}>Your pregnancy data stays on this device. MamAmie never sells health data.</T>
+        <T v="labelSm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center' }}>Your health data stays on this device. MamAmie never sells health data.</T>
       </View>
     </View>
   );

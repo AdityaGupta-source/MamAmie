@@ -136,7 +136,7 @@ const POSTPARTUM = [
     notes: 'Uterine recovery, pelvic floor, wellbeing screening (EPDS) and contraception advice.', questions: 'How is pelvic floor recovery? When can I safely return to exercise?' },
 ];
 
-const PLAN_VERSION = 2;
+const PLAN_VERSION = 3;
 export const SCHEDULE_ID_PREFIX = 'schedule:';
 export const isScheduleEntry = (e) => typeof e?.id === 'string' && e.id.startsWith(SCHEDULE_ID_PREFIX);
 
@@ -152,7 +152,7 @@ function notesFor(ms) {
 export function scheduleSignature(profile) {
   if (!profile) return '';
   // Bump PLAN_VERSION when the generated text changes so existing plans refresh.
-  return [PLAN_VERSION, profile.stage, estimatedDueDate(profile) || '', profile.childbirthDate || '', profile.clinicalCareStatus || ''].join('|');
+  return [PLAN_VERSION, profile.stage, estimatedDueDate(profile) || '', profile.childbirthDate || '', profile.lossDate || '', profile.clinicalCareStatus || ''].join('|');
 }
 
 export function generateSchedule(profile) {
@@ -171,6 +171,27 @@ export function generateSchedule(profile) {
         milestone: { isPersonal: false },
       })
     );
+  }
+  if (profile.stage === 'loss') {
+    // One gentle follow-up visit, if the user shared when the loss happened.
+    if (!profile.lossDate) return [];
+    return [
+      makeEntry({
+        id: SCHEDULE_ID_PREFIX + 'loss_follow_up',
+        title: 'Follow-up check after your loss',
+        category: 'appointment',
+        dayKey: addDays(profile.lossDate, 14),
+        timeMinutes: 600,
+        notes: 'A check that bleeding has settled and you are recovering well. A good moment to talk about how you are feeling too.',
+        appointment: {
+          clinicianOrClinic: careTitle(profile.clinicalCareStatus),
+          location: 'Clinic',
+          questions: ['Has my body recovered fully?', 'When should I expect my period?', 'Where can I find emotional support?'].join('\n'),
+          status: 'scheduled',
+        },
+        milestone: { isPersonal: false },
+      }),
+    ];
   }
   if (profile.stage !== 'pregnant') return [];
   const edd = estimatedDueDate(profile);

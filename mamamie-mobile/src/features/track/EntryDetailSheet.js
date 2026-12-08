@@ -8,6 +8,8 @@ import { categoryIconColor } from './categoryStyle';
 import { useJournal, summaryFor } from '../../stores/journalStore';
 import { isScheduleEntry } from '../../services/clinicalSchedule';
 import { formatDayKey } from '../../services/dayKey';
+import { deleteVoiceNote } from '../../services/voiceNotes';
+import { SavedVoiceNote } from '../journal/VoiceNote';
 import { CATEGORY, APPOINTMENT_STATUSES, REPORT_STATUSES, DOSE_STATUSES, formatMinutes, doseStatusTitle, moodById } from '../../models/journal';
 
 // Read view of one entry with the quick actions that matter for its category.
@@ -44,6 +46,7 @@ export default function EntryDetailSheet({ entryId, onClose, onEdit }) {
               icon="delete-outline"
               style={{ backgroundColor: Colors.error, shadowColor: Colors.error }}
               onPress={() => {
+                if (entry.voiceNote) deleteVoiceNote(entry.voiceNote);
                 journal.deleteEntry(entry.id);
                 close();
               }}
@@ -125,6 +128,7 @@ export default function EntryDetailSheet({ entryId, onClose, onEdit }) {
       )}
       {entry.weight && <Detail icon="monitor-weight" text={`${entry.weight.weightKg.toFixed(1)} kg`} />}
       {mood && <Detail icon="mood" text={`${mood.emoji} ${mood.name}`} />}
+      {entry.voiceNote && <SavedVoiceNote note={entry.voiceNote} />}
 
       {entry.notes ? (
         <View style={styles.notes}>

@@ -9,6 +9,7 @@ import { useOnboarding } from '../../stores/onboardingStore';
 import { useAuth } from '../../stores/authStore';
 import { emptyDraft } from '../../models/onboarding';
 import { validateStep } from './validation';
+import { useScreenSize } from '../../components/layout';
 import WelcomeStep from './WelcomeStep';
 import AboutStep from './AboutStep';
 import JourneyStep from './JourneyStep';
@@ -18,24 +19,35 @@ import LifestyleStep from './LifestyleStep';
 import ConnectedStep from './ConnectedStep';
 import RemindersStep from './RemindersStep';
 import SummaryStep from './SummaryStep';
+import StageDetailsStep from './StageDetailsStep';
 
 const DRAFT_KEY = '@mamamie_onboarding_draft';
 
-const STEPS = [
-  { key: 'about', Comp: AboutStep },
-  { key: 'journey', Comp: JourneyStep },
-  { key: 'history', Comp: HistoryStep },
-  { key: 'health', Comp: HealthStep },
-  { key: 'lifestyle', Comp: LifestyleStep },
-  { key: 'connected', Comp: ConnectedStep },
-  { key: 'reminders', Comp: RemindersStep },
-  { key: 'summary', Comp: SummaryStep },
-];
-const COUNTED = STEPS.length - 1; // summary isn't numbered
+const ALL_STEPS = {
+  about: AboutStep,
+  journey: JourneyStep,
+  details: StageDetailsStep,
+  history: HistoryStep,
+  health: HealthStep,
+  lifestyle: LifestyleStep,
+  connected: ConnectedStep,
+  reminders: RemindersStep,
+  summary: SummaryStep,
+};
+
+// Each stage asks only what it needs. After a loss, setup stays short and gentle.
+const FLOWS = {
+  planning: ['about', 'journey', 'details', 'history', 'health', 'lifestyle', 'reminders', 'summary'],
+  pregnant: ['about', 'journey', 'history', 'health', 'lifestyle', 'connected', 'reminders', 'summary'],
+  postpartum: ['about', 'journey', 'details', 'health', 'lifestyle', 'reminders', 'summary'],
+  loss: ['about', 'journey', 'details', 'health', 'summary'],
+};
+export const stepsFor = (stage) => (FLOWS[stage] || FLOWS.pregnant).map((key) => ({ key, Comp: ALL_STEPS[key] }));
 
 // mode "first": welcome screen first, saves draft across launches.
 // mode "edit": starts at About with the saved profile, can be closed.
 export default function OnboardingFlow({ mode = 'first', onDone }) {
+  const wide = useScreenSize() !== 'phone';
   const { profile, complete } = useOnboarding();
   const editing = mode === 'edit';
   const [draft, setDraft] = useState(() => (editing && profile ? { ...emptyDraft(), ...profile } : emptyDraft()));
@@ -43,9 +55,13 @@ export default function OnboardingFlow({ mode = 'first', onDone }) {
   // Signed in but the account had no profile to restore: the welcome screen's
   // "I already have an account" would just loop back to sign-in, so start setup instead.
   const { isSignedIn } = useAuth();
-  const index = rawIndex === -1 && isSignedIn && !editing ? 0 : rawIndex;
+  const baseIndex = rawIndex === -1 && isSignedIn && !editing ? 0 : rawIndex;
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const STEPS = stepsFor(draft.stage);
+  const COUNTED = STEPS.length - 1; // summary isn't numbered
+  // Choosing a stage with fewer steps must not leave us past the end.
+  const index = Math.min(baseIndex, STEPS.length - 1);
   const restored = useRef(editing);
   const scrollRef = useRef(null);
 
@@ -112,7 +128,7 @@ export default function OnboardingFlow({ mode = 'first', onDone }) {
 
   if (index === -1) {
     return (
-      <View style={styles.root}>
+      <View style={[styles.root, wide && styles.wide]}>
         <View style={[styles.header, { justifyContent: 'center' }]}>
           <Logo size={28} />
           <T v="headlineSm">MamAmie</T>
@@ -126,7 +142,7 @@ export default function OnboardingFlow({ mode = 'first', onDone }) {
   const isSummary = key === 'summary';
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.root, wide && styles.wide]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <TouchableOpacity onPress={back} style={styles.headerBtn} accessibilityLabel="Back">
           <Icon name="arrow-back-ios-new" size={20} color={Colors.primary} />
@@ -152,7 +168,7 @@ export default function OnboardingFlow({ mode = 'first', onDone }) {
       </View>
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Comp draft={draft} set={set} goTo={goTo} />
+        <Comp draft={draft} set={set} goTo={goTo} steps={STEPS.map((x) => x.key)} />
       </ScrollView>
 
       <View style={styles.footer}>
@@ -179,6 +195,8 @@ export default function OnboardingFlow({ mode = 'first', onDone }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.surface },
+  // Wide screens: a readable centred column instead of a stretched phone layout.
+  wide: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingTop: 16 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   headerBtn: { minWidth: 32, minHeight: 40, justifyContent: 'center' },
   progress: { flexDirection: 'row', gap: 4, paddingHorizontal: 20, paddingBottom: 8 },

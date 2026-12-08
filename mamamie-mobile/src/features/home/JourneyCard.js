@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors, Fonts, Radius } from '../../constants/theme';
 import { Icon, T, Card, Pill, ProgressRing } from '../../components/ui';
-import { formatDayKey } from '../../services/dayKey';
+import { formatDayKey, daysBetween, toDayKey } from '../../services/dayKey';
+import { cycleStatus } from '../../services/cycle';
 
 export const withArticle = (word) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word.toLowerCase()}`;
 
@@ -91,6 +92,27 @@ export default function JourneyCard({ profile, preg, post, onEditDates }) {
   }
 
   if (profile?.stage === 'planning') {
+    const cycle = profile.trackCycle ? cycleStatus(profile) : null;
+    if (cycle) {
+      const until = cycle.inFertile ? 'Fertile window now' : cycle.daysToFertile > 0 ? `Fertile window in ${cycle.daysToFertile} days` : `Next period in ${cycle.daysToNextPeriod} days`;
+      return (
+        <Card>
+          <View style={styles.row16}>
+            <ProgressRing size={112} stroke={10} progress={cycle.day / cycle.length} color={cycle.inFertile ? Colors.secondary : Colors.primary} track={Colors.surfaceContainerLow}>
+              <T v="labelSm" color={Colors.onSurfaceVariant}>Cycle day</T>
+              <T v="headlineMd" style={{ fontFamily: Fonts.bold }}>{cycle.day}</T>
+            </ProgressRing>
+            <View style={{ flex: 1 }}>
+              <Pill label={until} icon="eco" bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} style={{ marginBottom: 4 }} />
+              <T v="headlineSm">Preparing your body</T>
+              <T v="bodySm" color={Colors.onSurfaceVariant} style={{ marginTop: 2 }}>
+                Next period expected around {formatDayKey(cycle.nextPeriod, { short: true })}. Dates are estimates.
+              </T>
+            </View>
+          </View>
+        </Card>
+      );
+    }
     return (
       <Card>
         <View style={styles.row16}>
@@ -98,10 +120,34 @@ export default function JourneyCard({ profile, preg, post, onEditDates }) {
             <Icon name="auto-awesome" size={34} color={Colors.secondary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Pill label={profile.trackCycle ? 'Cycle tracking on' : 'Preparing'} icon="spa" bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} style={{ marginBottom: 4 }} />
+            <Pill label="Preparing" icon="spa" bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} style={{ marginBottom: 4 }} />
             <T v="headlineSm">Preparing your body</T>
             <T v="bodySm" color={Colors.onSurfaceVariant} style={{ marginTop: 2 }}>
               Folic acid, balanced meals, restful sleep and gentle movement build a strong foundation.
+            </T>
+            <AddDatesLink onPress={onEditDates} label="Track my cycle" />
+          </View>
+        </View>
+      </Card>
+    );
+  }
+
+  if (profile?.stage === 'loss') {
+    // No counters or countdowns here: just a soft, steady place to land.
+    const days = profile.lossDate ? Math.max(0, daysBetween(profile.lossDate, toDayKey())) : null;
+    return (
+      <Card style={{ backgroundColor: '#f6f1f8' }}>
+        <View style={styles.row16}>
+          <View style={[styles.bigIcon, { backgroundColor: Colors.tertiaryFixed }]}>
+            <Icon name="local-florist" size={34} color={Colors.tertiary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Pill label="One day at a time" icon="favorite-border" bg={Colors.tertiaryFixed} color={Colors.onTertiaryFixed} style={{ marginBottom: 4 }} />
+            <T v="headlineSm">Be gentle with yourself</T>
+            <T v="bodySm" color={Colors.onSurfaceVariant} style={{ marginTop: 2 }}>
+              {days != null && days < 42
+                ? 'Your body is still healing. Rest, eat warm meals, and let people help.'
+                : 'Grief comes in waves. Whatever you feel today is allowed.'}
             </T>
           </View>
         </View>

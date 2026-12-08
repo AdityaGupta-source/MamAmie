@@ -6,6 +6,7 @@ export const STAGES = [
   { key: 'planning', title: 'Planning a pregnancy', subtitle: 'Preparation, cycle awareness, and mindful wellness.', icon: 'auto-awesome', tone: 'secondary' },
   { key: 'pregnant', title: 'Currently pregnant', subtitle: 'A calm place to follow your pregnancy week by week.', icon: 'pregnant-woman', tone: 'primary' },
   { key: 'postpartum', title: 'Postpartum', subtitle: 'Gentle support for your recovery and newborn care.', icon: 'favorite', tone: 'tertiary' },
+  { key: 'loss', title: 'After a loss', subtitle: 'Quiet support after a miscarriage or pregnancy loss.', icon: 'local-florist', tone: 'secondary' },
 ];
 
 export const DATING_METHODS = [
@@ -62,6 +63,40 @@ export const MEAL_TRACKING = [
   { key: 'skip', title: 'Decide later' },
 ];
 
+export const TRYING_DURATIONS = [
+  { key: 'notYet', title: 'Not yet' },
+  { key: 'under6', title: 'Under 6 months' },
+  { key: '6to12', title: '6–12 months' },
+  { key: 'over12', title: 'Over a year' },
+];
+
+export const DELIVERY_TYPES = [
+  { key: 'vaginal', title: 'Vaginal birth' },
+  { key: 'assisted', title: 'Assisted (forceps / vacuum)' },
+  { key: 'cSection', title: 'Caesarean (C-section)' },
+  { key: 'unknown', title: 'Prefer not to say' },
+];
+
+export const FEEDING_METHODS = [
+  { key: 'breast', title: 'Breastfeeding' },
+  { key: 'bottle', title: 'Formula / bottle' },
+  { key: 'both', title: 'Both' },
+  { key: 'unsure', title: 'Still deciding' },
+];
+
+export const SUPPORT_NEEDS = [
+  'Physical recovery tips', 'Emotional support', 'Understanding what happened', 'Planning for the future', 'Just a quiet space',
+];
+
+// Options that only make sense in some stages.
+const STAGE_ONLY = {
+  'Kick counts (Week 28+)': ['pregnant'],
+  'Prenatal yoga & stretching': ['pregnant'],
+  pregnancyUpdates: ['pregnant'],
+};
+export const forStage = (options, stage, keyOf = (o) => o) =>
+  options.filter((o) => !STAGE_ONLY[keyOf(o)] || STAGE_ONLY[keyOf(o)].includes(stage));
+
 export const LIFESTYLE_OPTIONS = [
   'Daily gentle walking (20–30 min)', 'Hydration goal (2.5L / day)', 'Pelvic floor & Kegels', 'Kick counts (Week 28+)',
   'Prenatal yoga & stretching', 'Mindful rest & breathing', 'Sleep monitoring',
@@ -96,7 +131,15 @@ export function emptyDraft() {
     dueDate: null,
     lastPeriodDate: null,
     trackCycle: false,
+    cycleLength: 28,
     childbirthDate: null,
+    lossDate: null,
+    // Stage details
+    tryingDuration: null,
+    takingFolicAcid: null,
+    deliveryType: null,
+    feedingMethod: null,
+    supportNeeds: [],
     clinicalCareStatus: 'unspecified',
     // History
     isFirstPregnancy: null,

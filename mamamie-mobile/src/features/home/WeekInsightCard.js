@@ -46,6 +46,22 @@ function contentFor(profile, preg, post) {
       guide: ['Heavy bleeding soaking a pad in an hour', 'Fever, chills or a painful, red wound', 'Low mood that lasts more than two weeks'],
     };
   }
+  if (profile?.stage === 'loss') {
+    return {
+      icon: 'local-florist',
+      eyebrow: 'YOUR RECOVERY',
+      title: 'Healing, body and heart',
+      body: 'Bleeding and cramps usually ease over one to two weeks, and a period often returns within four to eight weeks. Grief has no timeline.',
+      guideTitle: 'When to call your doctor',
+      guideIntro: 'Get help straight away if you have:',
+      guide: [
+        'Bleeding that soaks a pad in an hour, or large clots',
+        'Fever, chills or a bad-smelling discharge',
+        'Severe pain that does not ease with rest or pain relief',
+        'Thoughts of harming yourself, or feeling you cannot cope',
+      ],
+    };
+  }
   return {
     icon: 'eco',
     eyebrow: 'PREPARATION',
@@ -53,12 +69,19 @@ function contentFor(profile, preg, post) {
     body: 'Taking 400 mcg folic acid daily, ideally before conception, helps protect your baby’s developing spine and brain.',
     guideTitle: 'Pre-pregnancy checklist',
     guideIntro: 'Talk to your doctor about:',
-    guide: ['A preconception health check', 'Reviewing current medicines', 'Vaccinations that are due'],
+    guide: [
+      'A preconception health check and blood tests',
+      'Reviewing your current medicines',
+      'Vaccinations that are due (such as rubella)',
+      'Managing any long-term condition before conceiving',
+    ],
   };
 }
 
-export default function WeekInsightCard({ profile, preg, post }) {
+export default function WeekInsightCard({ profile, preg, post, shielded }) {
   const [open, setOpen] = useState(false);
+  // Baby-development cards stay hidden behind the Trigger Shield.
+  if (shielded && profile?.stage === 'pregnant') return null;
   const c = contentFor(profile, preg, post);
   return (
     <Card style={{ backgroundColor: '#fff4f6' }}>
