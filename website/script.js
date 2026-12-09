@@ -58,8 +58,11 @@ marquee.append(copy);
 const journey = document.querySelector('.journey');
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 
+const stageShots = [...document.querySelectorAll('[data-stage-shot]')];
+
 function select(tab) {
   journey.dataset.stage = tab.dataset.stage;
+  for (const img of stageShots) img.classList.toggle('on', img.dataset.stageShot === tab.dataset.stage);
   for (const t of tabs) {
     const on = t === tab;
     t.setAttribute('aria-selected', on);

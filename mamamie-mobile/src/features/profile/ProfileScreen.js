@@ -5,6 +5,7 @@ import { T, Icon, Pill, Avatar } from '../../components/ui';
 import { Columns, layout, useDesktop, usePageStyle } from '../../components/layout';
 import { STAGE_MOVES, StageChangeSheet, StageMoveButtons } from '../stage/StageChange';
 import { stageOf } from '../../models/stages';
+import { openLegalPage } from '../../services/legal';
 import { PrimaryButton, SecondaryButton } from '../../components/forms';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { useHydration } from '../../stores/hydrationStore';
@@ -121,6 +122,12 @@ export default function ProfileScreen({ onEdit, onCleared }) {
         <PrimaryButton label="Edit my answers" icon="edit" onPress={onEdit} style={desktop && styles.action} />
         <SecondaryButton label="Clear all MamAmie data" icon="delete-outline" onPress={() => setConfirm(true)} style={desktop && styles.action} />
       </View>
+
+      <T v="bodySm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center' }}>
+        <T v="bodySm" color={Colors.primary} onPress={() => openLegalPage('privacy')}>Privacy Policy</T>
+        {'  ·  '}
+        <T v="bodySm" color={Colors.primary} onPress={() => openLegalPage('terms')}>Terms of Use</T>
+      </T>
 
       {moveTo && <StageChangeSheet to={moveTo} onClose={() => setMoveTo(null)} />}
 

@@ -6,6 +6,7 @@ import { STAGES, DIETS, REMINDERS, CARE_STATUSES, TRYING_DURATIONS, DELIVERY_TYP
 import { pregnancyStatus, postpartumStatus, TRIMESTER_NAMES } from '../../services/pregnancyDating';
 import { formatDayKey, toDayKey } from '../../services/dayKey';
 import { StepIntro, SectionCard } from './StepLayout';
+import { openLegalPage } from '../../services/legal';
 
 const list = (arr) => (arr && arr.length ? arr.join(', ') : 'Not shared');
 
@@ -75,6 +76,11 @@ export default function SummaryStep({ draft, set, goTo, steps = [] }) {
           <T v="labelLg">I understand how MamAmie uses my data</T>
           <T v="bodySm" color={Colors.onSurfaceVariant}>
             Answers stay on this device. MamAmie offers general wellness information, not diagnosis or treatment — always follow your care team, and call 112 in an emergency.
+          </T>
+          <T v="bodySm" color={Colors.primary} style={{ marginTop: 6 }}>
+            <T v="bodySm" color={Colors.primary} onPress={() => openLegalPage('privacy')}>Privacy Policy</T>
+            {'  ·  '}
+            <T v="bodySm" color={Colors.primary} onPress={() => openLegalPage('terms')}>Terms of Use</T>
           </T>
         </View>
       </TouchableOpacity>

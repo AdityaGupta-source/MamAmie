@@ -1,13 +1,13 @@
 # MamAmie on Supabase
 
-Sign-in, backup and sync, Vault files and AI features run on Supabase. The old Fastify server in
-`../backend` is no longer used by the app; keep it until Supabase is verified, then delete it.
+Sign-in, backup and sync, Vault files and AI features run on Supabase.
 
 | Piece | Where |
 |---|---|
 | Tables, security rules, sync, usage limits, file bucket | `migrations/` |
 | AI (food, chat, exercise plan) | `functions/ai` + `functions/_shared` |
 | Account deletion | `functions/delete-account` |
+| Password reset | Supabase Auth; the email link opens `/app/reset-password/` on the website |
 
 ## Setup (once)
 
@@ -28,7 +28,9 @@ npx supabase functions deploy
 ```
 
 5. In the dashboard, under Authentication: keep **Confirm email** on, set the minimum password length
-   to 8, and set **Site URL** to your website (the confirmation link opens it).
+   to 8, set **Site URL** to `https://mamamie.vercel.app/app/` (the confirmation link opens it), and add
+   `https://mamamie.vercel.app/app/reset-password/` under **Redirect URLs** (password reset links open
+   it). For local testing, also add `http://localhost:5500/app/reset-password/`.
 6. Restart Expo (`npx expo start --clear`) so it reads `.env.local`.
 
 ## Check it works
@@ -47,4 +49,3 @@ Use two test accounts.
 - EAS builds do not read `.env.local`: add the two `EXPO_PUBLIC_SUPABASE_*` values as EAS
   environment variables.
 - Never set `EXPO_PUBLIC_GEMINI_API_KEY` in a build you share: anyone can read it out of the app.
-- Password reset is not built yet.

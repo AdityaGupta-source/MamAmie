@@ -14,6 +14,11 @@ const REPORTED_PHRASES = [
   'my baby',
   'experiencing',
   'right now',
+  // Added: "I can't breathe" and pleas for help must be caught too.
+  "i can't",
+  'i cannot',
+  "i've",
+  'help',
 ];
 
 const HYPOTHETICAL_PHRASES = [

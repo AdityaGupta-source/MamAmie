@@ -40,6 +40,15 @@ Docs: https://docs.expo.dev/eas/index.md
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 
-## Current roadmap
+## Project docs
 
-We are bringing this app to feature parity with the iOS app in `../../MamAmie IOS`, keeping the Stitch UI. Read `docs/IOS_PARITY_PLAN.md` before starting any feature and follow its phase order and ground rules.
+- Read `../PROJECT_OVERVIEW.md` for what the app does and how it is built, and `../ROADMAP.md` for what comes next.
+- Follow `docs/DESIGN.md` for every screen. `docs/IOS_PARITY_PLAN.md` is the finished plan that brought the app level with the iOS version; keep it for history.
+
+## Things to keep true
+
+- **Everything follows the stage.** What each stage shows lives in `src/models/stages.js`; read it before adding a feature, and decide what the feature does for planning, pregnant, postpartum and after a loss.
+- **After a loss, nothing about babies.** Use `isShielded(profile)`, never `profile.triggerShield` alone.
+- **No sample data.** Screens show only the user's own data, with an honest empty state.
+- **Web and phone share one codebase.** Put browser-only code in `.web.js` files. Check wide screens through `src/components/layout.js` (`useDesktop`, `usePageStyle`, `Columns`, `useDialogStyles`).
+- **Tests.** Add or update unit tests in `__tests__` folders next to the code; run `npm test` and `npm run lint` before declaring a task done. Rebuild the web app with `npm run build:web` when you change screens.
