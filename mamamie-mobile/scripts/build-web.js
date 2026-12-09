@@ -12,7 +12,7 @@ fs.rmSync(out, { recursive: true, force: true });
 execSync(`npx expo export --platform web --clear --output-dir "${out}"`, { stdio: 'inherit', env });
 
 // A static host has no router, so give every screen its own copy of index.html (survives refresh).
-for (const route of ['onboarding', 'auth', 'edit-profile', 'track', 'log', 'vault', 'ask', 'circle', 'profile']) {
+for (const route of ['onboarding', 'auth', 'reset-password', 'edit-profile', 'track', 'log', 'vault', 'ask', 'circle', 'profile']) {
   fs.mkdirSync(path.join(out, route), { recursive: true });
   fs.copyFileSync(path.join(out, 'index.html'), path.join(out, route, 'index.html'));
 }

@@ -16,17 +16,6 @@
       "port": 8081
     },
     {
-      "name": "backend",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "backend",
-        "run",
-        "dev"
-      ],
-      "port": 4000
-    },
-    {
       "name": "website",
       "runtimeExecutable": "python",
       "runtimeArgs": [

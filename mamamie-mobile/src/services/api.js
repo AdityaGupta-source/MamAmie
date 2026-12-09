@@ -1,7 +1,9 @@
 // Everything the app asks the cloud (Supabase) to do, with failures turned into ApiError.
 // Never logs request or response bodies (they hold health data).
+import { Platform } from 'react-native';
 import { supabase, SESSION_KEY } from './supabase';
 import { authStorage } from './authStorage';
+import { SITE_URL } from './legal';
 
 const TIMEOUT_MS = 45000;
 const PULL_PAGE = 500;
@@ -57,6 +59,35 @@ async function invoke(name, body) {
 
 const ai = (action, payload) => invoke('ai', { action, payload });
 
+// Where the password reset email sends people. The reset page is part of the web app, so the link works
+// from any phone or computer browser; on the Android app it opens the website.
+export function resetPasswordUrl() {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const base = window.location.pathname.match(/^(.*?\/app)(\/|$)/)?.[1] || '';
+    return `${window.location.origin}${base}/reset-password/`;
+  }
+  return `${SITE_URL}/app/reset-password/`;
+}
+
+// Sets a new password with the one-time session from a reset email. Uses the Auth API directly so the
+// browser it is opened in is not signed in (and does not start syncing someone's data).
+async function setPasswordWithRecoveryToken(accessToken, password) {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new ApiError(503, 'not_configured', 'Cloud backup is not set up in this version yet.');
+  const headers = { apikey: key, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+  let res;
+  try {
+    res = await fetch(`${url}/auth/v1/user`, { method: 'PUT', headers, body: JSON.stringify({ password }) });
+  } catch {
+    throw offline();
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, json?.error_code || 'request_error', json?.msg || json?.message || 'Could not change the password.');
+  // End the one-time session; the user signs in with the new password.
+  fetch(`${url}/auth/v1/logout`, { method: 'POST', headers }).catch(() => {});
+}
+
 const fromRow = (r) => ({
   collection: r.collection,
   id: r.record_id,
@@ -86,6 +117,13 @@ export const api = {
     return { user: data.user };
   },
   logout,
+  // Always resolves the same way whether or not the email has an account, so it can't be used to find users.
+  async requestPasswordReset(email) {
+    const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: resetPasswordUrl() });
+    if (error && (error.status === 0 || /fetch|network/i.test(error.message || ''))) throw offline();
+    if (error && error.status === 429) throw new ApiError(429, 'rate_limited', 'Too many requests. Please wait a few minutes and try again.');
+  },
+  setPasswordWithRecoveryToken,
   // Erases the account, its synced records and its Vault files.
   async deleteAccount() {
     await invoke('delete-account');

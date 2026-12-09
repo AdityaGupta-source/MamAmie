@@ -1,0 +1,48 @@
+# Automatic checks on every pull request and on main: app lint, unit tests and web build, plus a
+# type check of the Supabase Edge Functions.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (lint, tests, web build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mamamie-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mamamie-mobile/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --ci
+      # Builds without Supabase settings (sign-in is off in this build); it only checks that the web app compiles.
+      - run: npm run build:web
+
+  functions:
+    name: Supabase functions (type check)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-lock --config deno.json ai/index.ts delete-account/index.ts

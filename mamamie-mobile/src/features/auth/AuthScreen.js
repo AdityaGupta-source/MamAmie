@@ -7,6 +7,8 @@ import { useAuth } from '../../stores/authStore';
 import { useSync } from '../../stores/syncStore';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { useScreenSize } from '../../components/layout';
+import { api } from '../../services/api';
+import { openLegalPage } from '../../services/legal';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -17,7 +19,7 @@ export default function AuthScreen({ onDone, onClose }) {
   const wide = useScreenSize() !== 'phone';
   // Your name is asked once, during onboarding; the account reuses it.
   const { profile } = useOnboarding();
-  const [mode, setMode] = useState('signIn'); // signIn | signUp
+  const [mode, setMode] = useState('signIn'); // signIn | signUp | reset
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -28,7 +30,14 @@ export default function AuthScreen({ onDone, onClose }) {
   const submitted = useRef(false);
 
   const isUp = mode === 'signUp';
-  const valid = EMAIL_RE.test(email.trim()) && password.length >= 8;
+  const isReset = mode === 'reset';
+  const valid = EMAIL_RE.test(email.trim()) && (isReset || password.length >= 8);
+
+  const switchMode = (next) => {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  };
 
   async function submit() {
     if (!valid || busy) return;
@@ -36,6 +45,11 @@ export default function AuthScreen({ onDone, onClose }) {
     setError(null);
     setNotice(null);
     try {
+      if (isReset) {
+        await api.requestPasswordReset(email.trim());
+        setNotice('If an account exists for this email, a reset link is on its way. Open it on any phone or computer.');
+        return;
+      }
       if (isUp) {
         const res = await auth.signUp(email, password, profile?.displayName || undefined);
         if (res.needsConfirmation) {
@@ -90,27 +104,38 @@ export default function AuthScreen({ onDone, onClose }) {
 
         <View style={{ alignItems: 'center', gap: 8 }}>
           <Logo size={64} />
-          <T v="headlineLg" style={{ textAlign: 'center' }}>{isUp ? 'Create your account' : 'Welcome back'}</T>
+          <T v="headlineLg" style={{ textAlign: 'center' }}>{isReset ? 'Reset your password' : isUp ? 'Create your account' : 'Welcome back'}</T>
           <T v="bodyMd" color={Colors.onSurfaceVariant} style={{ textAlign: 'center' }}>
-            {isUp ? 'Back up your journal and keep it in step across your phones.' : 'Sign in to restore and sync your data.'}
+            {isReset
+              ? 'Enter your account email and we’ll send you a link to choose a new password.'
+              : isUp
+                ? 'Back up your journal and keep it in step across your phones.'
+                : 'Sign in to restore and sync your data.'}
           </T>
         </View>
 
         <View style={{ gap: 14 }}>
           <TextField label="Email" icon="mail-outline" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
-          <TextField
-            label="Password"
-            icon="lock-outline"
-            value={password}
-            onChangeText={setPassword}
-            placeholder="At least 8 characters"
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            autoComplete={isUp ? 'new-password' : 'current-password'}
-            textContentType={isUp ? 'newPassword' : 'password'}
-            rightIcon={showPassword ? 'visibility-off' : 'visibility'}
-            onRightIconPress={() => setShowPassword((v) => !v)}
-          />
+          {!isReset && (
+            <TextField
+              label="Password"
+              icon="lock-outline"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="At least 8 characters"
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoComplete={isUp ? 'new-password' : 'current-password'}
+              textContentType={isUp ? 'newPassword' : 'password'}
+              rightIcon={showPassword ? 'visibility-off' : 'visibility'}
+              onRightIconPress={() => setShowPassword((v) => !v)}
+            />
+          )}
+          {mode === 'signIn' && (
+            <TouchableOpacity onPress={() => switchMode('reset')} accessibilityRole="button" style={{ alignSelf: 'flex-end' }}>
+              <T v="labelMd" color={Colors.primary}>Forgot password?</T>
+            </TouchableOpacity>
+          )}
         </View>
 
         {error ? (
@@ -127,11 +152,19 @@ export default function AuthScreen({ onDone, onClose }) {
           </View>
         ) : null}
 
-        <PrimaryButton label={busy ? 'Please wait\u2026' : isUp ? 'Create account' : 'Sign in'} icon="arrow-forward" onPress={submit} disabled={!valid || busy} />
+        <PrimaryButton label={busy ? 'Please wait\u2026' : isReset ? 'Send reset link' : isUp ? 'Create account' : 'Sign in'} icon="arrow-forward" onPress={submit} disabled={!valid || busy} />
 
-        <TouchableOpacity onPress={() => { setMode(isUp ? 'signIn' : 'signUp'); setError(null); }} accessibilityRole="button">
-          <T v="labelLg" color={Colors.primary} style={{ textAlign: 'center' }}>{isUp ? 'I already have an account' : 'New here? Create an account'}</T>
+        <TouchableOpacity onPress={() => switchMode(isUp || isReset ? 'signIn' : 'signUp')} accessibilityRole="button">
+          <T v="labelLg" color={Colors.primary} style={{ textAlign: 'center' }}>{isReset ? 'Back to sign in' : isUp ? 'I already have an account' : 'New here? Create an account'}</T>
         </TouchableOpacity>
+
+        {isUp && (
+          <T v="bodySm" color={Colors.onSurfaceVariant} style={{ textAlign: 'center' }}>
+            By creating an account you agree to the{' '}
+            <T v="bodySm" color={Colors.primary} onPress={() => openLegalPage('terms')}>Terms</T> and{' '}
+            <T v="bodySm" color={Colors.primary} onPress={() => openLegalPage('privacy')}>Privacy Policy</T>.
+          </T>
+        )}
 
         <View style={styles.privacy}>
           <Icon name="lock-outline" size={18} color={Colors.onSecondaryContainer} />

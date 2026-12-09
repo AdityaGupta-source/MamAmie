@@ -1,5 +1,7 @@
 # MamAmie Android: iOS feature-parity build plan
 
+> **This plan is finished** and kept for history. Since then the backend moved to Supabase, the app became stage-aware (including an "after a loss" stage), and a website and web app were added. For the current state see [PROJECT_OVERVIEW.md](../../PROJECT_OVERVIEW.md); for what's next see [ROADMAP.md](../../ROADMAP.md).
+
 Goal: bring this Expo app up to the feature set of the iOS app in
 `D:\Hackathon\MamAmie\MamAmie IOS`, **keeping the Stitch UI already built here**
 (theme in `src/constants/theme.js`, components in `src/components/`). The iOS app is the
@@ -175,7 +177,7 @@ journal/hydration stores so Home and Track update. Move kick + contraction timer
 ### Phase 4 — Backend A: API client + accounts ✅ built 2026-11-24, needs device test (server side in `../backend`)
 Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` exist and are tested. See `backend/README.md`.
 - `npx expo install expo-secure-store`; keep access + refresh tokens there, never in AsyncStorage.
-- `EXPO_PUBLIC_API_URL` in `.env.local` (laptop LAN IP while testing over the hotspot; hosted URL later).
+- `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` (the backend is Supabase; see `supabase/README.md`).
 - `src/services/api.js`: fetch wrapper that adds the bearer token, refreshes once on 401, surfaces `{ error, message }`, 12 s timeout, and never throws on being offline.
 - `src/stores/authStore.js`: `user`, `signIn`, `signUp`, `signOut`, `deleteAccount`.
 - UI: sign-in / sign-up screens reached from **Profile → "Back up your data"**. The app stays fully usable without an account; do **not** gate first launch on it. Profile shows the signed-in email, sign out, change password, delete account (`DELETE /me`, then `resetAll`).
@@ -254,7 +256,7 @@ Server: `backend/` (Fastify + Prisma). Auth, `/me`, `/sync/pull`, `/sync/push` e
 ### Phase 11 — Reminders, hardening & release — local reminders & lint verified 2026-11-30 (deployment pending)
 - `expo-notifications` local reminders only for types chosen in onboarding; privacy-safe text
   (no symptoms or drug names on the lock screen).
-- **Backend:** deploy (Postgres, long `JWT_SECRET`, `CORS_ORIGINS`, HTTPS only) and point `EXPO_PUBLIC_API_URL` at it; email verification and password reset; backups; health-data privacy review (no record contents in logs, account deletion verified end to end). Remote push notifications only if there is a concrete need.
+- **Backend:** done on Supabase (Postgres with row-level security, email confirmation, password reset); backups; health-data privacy review (no record contents in logs, account deletion verified end to end). Remote push notifications only if there is a concrete need.
 - Vault/Ask "coming soon" placeholders removed; empty states everywhere; loading skeletons.
 - Run `npx expo lint`; test each phase on the phone in Expo Go before starting the next.
 

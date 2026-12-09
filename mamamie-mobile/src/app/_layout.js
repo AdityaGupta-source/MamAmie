@@ -94,6 +94,8 @@ function Gate({ fontsLoaded }) {
       </Stack.Protected>
       {/* Reachable before onboarding (restore on a new phone) and from Profile. */}
       <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
+      {/* Opened from the password reset email, on any device. */}
+      <Stack.Screen name="reset-password" />
     </Stack>
   );
 }
