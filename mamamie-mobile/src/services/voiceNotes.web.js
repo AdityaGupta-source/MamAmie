@@ -49,9 +49,14 @@ export async function deleteVoiceNote(note) {
   forget(note.fileName);
 }
 
+// Deletes every stored recording, going by what is really in storage. Throws if any could not be removed,
+// so "Clear all data" can say so.
 export async function deleteAllVoiceNotes() {
   await loaded;
-  for (const fileName of [...urls.keys()]) await deleteVoiceNote({ fileName });
+  [...urls.keys()].forEach(forget);
+  const results = await Promise.allSettled((await listKeys(PREFIX)).map((key) => deleteBlob(key)));
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 // "1:05" from milliseconds.
