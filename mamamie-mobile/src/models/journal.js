@@ -149,3 +149,11 @@ export function formatMinutes(m) {
 export function minutesNow(date = new Date()) {
   return date.getHours() * 60 + date.getMinutes();
 }
+
+// A visit, test or task that needs nothing more from the user.
+export function isClosed(e) {
+  if (e.category === 'appointment') return ['completed', 'cancelled'].includes(e.appointment?.status);
+  if (e.category === 'test') return ['testCompleted', 'reportReceived'].includes(e.medicalRecord?.reportStatus);
+  if (e.category === 'task') return !!e.task?.completed;
+  return false;
+}

@@ -20,6 +20,16 @@ export function addDays(key, days) {
   return toDayKey(d);
 }
 
+// Same day of the month, `months` later; clamped to the month's last day (31 Jan + 1 month = 28 Feb).
+export function addMonths(key, months) {
+  const d = fromDayKey(key);
+  if (!d) return null;
+  const target = new Date(d.getFullYear(), d.getMonth() + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(d.getDate(), lastDay));
+  return toDayKey(target);
+}
+
 // Whole calendar days from a to b (b - a), using local midnight so DST never shifts the count.
 export function daysBetween(aKey, bKey) {
   const a = fromDayKey(aKey);

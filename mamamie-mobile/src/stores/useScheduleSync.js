@@ -5,7 +5,7 @@ import { useJournal } from './journalStore';
 import { useHydration } from './hydrationStore';
 import { planScheduleSync, scheduleSignature } from '../services/clinicalSchedule';
 import { syncLocalReminders } from '../services/notifications';
-import { DEFAULT_HABITS, isShielded, stageOf } from '../models/stages';
+import { DEFAULT_HABITS, stageOf } from '../models/stages';
 
 // Keeps the clinical care plan in the journal in step with the profile. Runs once the journal
 // has loaded and again whenever the profile changes (for example after editing the due date).
@@ -42,10 +42,11 @@ export function useScheduleSync() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, stage, journal.state.habitsStage]);
 
-  const shielded = isShielded(profile);
+  // Reminders follow the real calendar and medicines, so replan shortly after either changes.
+  const { entries, medicationSchedules } = journal.state;
   useEffect(() => {
-    if (!loaded || !profile) return;
-    syncLocalReminders(profile);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, profile?.selectedReminders, shielded]);
+    if (!loaded || !profile) return undefined;
+    const t = setTimeout(() => syncLocalReminders(profile, { entries, medicationSchedules }), 1500);
+    return () => clearTimeout(t);
+  }, [loaded, profile, entries, medicationSchedules]);
 }

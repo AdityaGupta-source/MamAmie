@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Modal, Pressable } from 'react-native';
+import { View, ScrollView, StyleSheet, Modal, Pressable, Alert } from 'react-native';
 import { Colors, Fonts, Radius, Shadow } from '../../constants/theme';
 import { T, Icon, Pill, Avatar } from '../../components/ui';
 import { Columns, layout, useDesktop, usePageStyle } from '../../components/layout';
@@ -8,14 +8,10 @@ import { stageOf } from '../../models/stages';
 import { openLegalPage } from '../../services/legal';
 import { PrimaryButton, SecondaryButton } from '../../components/forms';
 import { useOnboarding } from '../../stores/onboardingStore';
-import { useHydration } from '../../stores/hydrationStore';
-import { useJournal } from '../../stores/journalStore';
-import { useSessions } from '../../stores/sessionsStore';
+import { useClearAllData } from '../../stores/useClearAllData';
 import { STAGES, DIETS, REMINDERS, CARE_STATUSES, MULTIPLE_TYPES } from '../../models/onboarding';
 import { pregnancyStatus, postpartumStatus, TRIMESTER_NAMES, ageFromDob } from '../../services/pregnancyDating';
 import { formatDayKey } from '../../services/dayKey';
-import { deleteAllVoiceNotes } from '../../services/voiceNotes';
-import { clearVaultFiles } from '../../services/vaultFiles';
 import CloudBackupCard from '../auth/CloudBackupCard';
 import { useAuth } from '../../stores/authStore';
 
@@ -47,10 +43,8 @@ function Section({ title, children }) {
 }
 
 export default function ProfileScreen({ onEdit, onCleared }) {
-  const { profile, resetAll } = useOnboarding();
-  const hydration = useHydration();
-  const journal = useJournal();
-  const sessions = useSessions();
+  const { profile } = useOnboarding();
+  const clearAllData = useClearAllData();
   const auth = useAuth();
   const [confirm, setConfirm] = useState(false);
   const [moveTo, setMoveTo] = useState(null);
@@ -144,14 +138,8 @@ export default function ProfileScreen({ onEdit, onCleared }) {
               style={{ backgroundColor: Colors.error, shadowColor: Colors.error }}
               onPress={async () => {
                 setConfirm(false);
-                // Sign out first: otherwise sync would treat the wiped data as deletions or restore it.
-                if (auth.isSignedIn) await auth.signOut();
-                hydration.reset();
-                journal.reset();
-                await deleteAllVoiceNotes();
-                await clearVaultFiles();
-                sessions.reset();
-                await resetAll();
+                const { filesRemoved } = await clearAllData();
+                if (!filesRemoved) Alert.alert('Some files are still here', 'Your records were cleared, but some Vault files or voice notes could not be deleted. Clearing the app’s storage in your phone or browser settings removes them.');
                 onCleared?.();
               }}
             />

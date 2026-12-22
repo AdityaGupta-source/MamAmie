@@ -2,3 +2,5 @@
 export async function syncLocalReminders() {
   return { scheduled: 0, unsupported: true };
 }
+
+export async function cancelLocalReminders() {}

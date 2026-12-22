@@ -16,6 +16,7 @@ import {
   doseStatusTitle,
   severityTitle,
   mealTitle,
+  isClosed,
 } from '../models/journal';
 import { newId } from '../services/ids';
 
@@ -276,13 +277,6 @@ export function nextCareEntry(journal, dayKey) {
     .sort()
     .flatMap((k) => journal.entriesByDay[k])
     .find((e) => (e.category === 'appointment' || e.category === 'test') && !isClosed(e));
-}
-
-function isClosed(e) {
-  if (e.category === 'appointment') return ['completed', 'cancelled'].includes(e.appointment?.status);
-  if (e.category === 'test') return ['testCompleted', 'reportReceived'].includes(e.medicalRecord?.reportStatus);
-  if (e.category === 'task') return !!e.task?.completed;
-  return false;
 }
 
 export function summaryFor(journal, e) {

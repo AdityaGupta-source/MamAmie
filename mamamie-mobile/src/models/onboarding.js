@@ -111,11 +111,11 @@ export const METRIC_OPTIONS = [
 ];
 
 export const REMINDERS = [
-  { key: 'pregnancyUpdates', title: 'Pregnancy updates', subtitle: 'Weekly developmental insights and stage tips.', icon: 'notifications-active' },
-  { key: 'appointments', title: 'Appointments', subtitle: 'Prenatal visits, ultrasounds, and lab tests.', icon: 'event' },
-  { key: 'medications', title: 'Medicine & supplements', subtitle: 'Reminders for schedules you enter or confirm.', icon: 'medication' },
+  { key: 'pregnancyUpdates', title: 'Pregnancy updates', subtitle: 'A weekly nudge when a new week begins.', icon: 'notifications-active' },
+  { key: 'appointments', title: 'Appointments', subtitle: 'The evening before and the morning of visits and tests.', icon: 'event' },
+  { key: 'medications', title: 'Medicine & supplements', subtitle: 'Daily, at the time you set for each medicine you add.', icon: 'medication' },
   { key: 'dailyCheckIns', title: 'Daily check-ins', subtitle: 'Gentle hydration, rest, and mindful prompts.', icon: 'wb-sunny' },
-  { key: 'weeklySummaries', title: 'Weekly summaries', subtitle: 'Resting vitals, rest, and activity trends.', icon: 'insert-chart-outlined' },
+  { key: 'weeklySummaries', title: 'Weekly summaries', subtitle: 'A Sunday nudge to look back at your week.', icon: 'insert-chart-outlined' },
 ];
 
 export function emptyDraft() {

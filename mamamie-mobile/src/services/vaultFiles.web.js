@@ -32,6 +32,30 @@ export async function clearVaultFiles() {
   for (const key of await listKeys(PREFIX)) await deleteBlob(key);
 }
 
+// Only types that cannot run scripts open in a tab; anything else is downloaded.
+const VIEWABLE = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+export async function openVaultFile(localUri, mimeType) {
+  // Open the tab before any waiting, or the browser blocks it as a pop-up.
+  const viewable = VIEWABLE.includes(mimeType);
+  const tab = viewable ? window.open('', '_blank') : null;
+  const key = keyOf(localUri);
+  const blob = key ? await getBlob(key).catch(() => null) : null;
+  if (!blob) {
+    tab?.close();
+    throw new Error('This file is no longer in this browser.');
+  }
+  const url = URL.createObjectURL(new Blob([blob], { type: viewable ? mimeType : 'application/octet-stream' }));
+  if (tab) tab.location.href = url;
+  else {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = key.slice(PREFIX.length);
+    link.click();
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 export function useVaultUri(localUri) {
   const [url, setUrl] = useState(null);
   useEffect(() => {

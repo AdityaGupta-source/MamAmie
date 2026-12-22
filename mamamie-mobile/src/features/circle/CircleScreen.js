@@ -5,7 +5,7 @@ import { usePersistentState } from '../../stores/usePersistentState';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { postpartumStatus } from '../../services/pregnancyDating';
 import { toDayKey, formatDayKey, daysBetween } from '../../services/dayKey';
-import { generateUipSchedule } from '../../services/vaccinationScheduler';
+import { STANDARD_INDIAN_UIP_SCHEDULE, generateUipSchedule } from '../../services/vaccinationScheduler';
 import { Icon, T, Pill } from '../../components/ui';
 import { Columns, usePageStyle } from '../../components/layout';
 import { stageOf } from '../../models/stages';
@@ -305,7 +305,7 @@ function Postpartum({ amber, setAmber, profile }) {
               {uipList.length ? 'Tap a vaccine to mark administered' : 'Enter baby’s birth date (YYYY-MM-DD) to generate schedule'}
             </T>
           </View>
-          <Pill label={`${Object.values(uipDone || {}).filter(Boolean).length}/${uipList.length || 12}`} bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} />
+          <Pill label={`${uipList.filter((v) => uipDone?.[v.id]).length}/${uipList.length || STANDARD_INDIAN_UIP_SCHEDULE.length}`} bg={Colors.secondaryContainer} color={Colors.onSecondaryContainer} />
         </View>
         <TextInput
           value={birthDateInput}
@@ -314,7 +314,7 @@ function Postpartum({ amber, setAmber, profile }) {
           placeholderTextColor="rgba(83,67,68,0.6)"
           style={[styles.input, { minHeight: 40, backgroundColor: Colors.surfaceContainerLow, borderRadius: 12, paddingHorizontal: 12 }]}
         />
-        {uipList.slice(0, 6).map((v) => {
+        {uipList.map((v) => {
           const done = !!uipDone?.[v.id];
           return (
             <TouchableOpacity
@@ -326,8 +326,9 @@ function Postpartum({ amber, setAmber, profile }) {
               <View style={{ flex: 1, paddingRight: 8 }}>
                 <T v="labelMd" style={done && { textDecorationLine: 'line-through', color: Colors.onSurfaceVariant }}>{v.vaccineName}</T>
                 <T v="bodySm" color={Colors.onSurfaceVariant}>
-                  {v.dueAgeWeeks === 0 ? 'At birth' : `${v.dueAgeWeeks} weeks`} • Due {formatDayKey(v.dueDayKey, { short: true })}
+                  {v.ageLabel} • Due {formatDayKey(v.dueDayKey, { short: true })}
                 </T>
+                <T v="labelSm" color={Colors.onSurfaceVariant}>{v.notes}</T>
               </View>
               <Icon name={done ? 'check-circle' : 'radio-button-unchecked'} size={20} color={done ? Colors.secondary : Colors.outlineVariant} />
             </TouchableOpacity>

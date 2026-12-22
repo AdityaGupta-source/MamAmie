@@ -16,11 +16,10 @@ import { useVault, saveFileToVault, uploadAttachmentToServer } from '../../store
 import { useJournal } from '../../stores/journalStore';
 import { useAuth } from '../../stores/authStore';
 import { useSync } from '../../stores/syncStore';
-import { useAssistant } from '../../stores/assistantStore';
 import { makeEntry, minutesNow, doseStatusTitle } from '../../models/journal';
 import { toDayKey, formatDayKey } from '../../services/dayKey';
-import { goTab } from '../../services/navigation';
-import { useVaultUri } from '../../services/vaultFiles';
+import { openVaultFile, useVaultUri } from '../../services/vaultFiles';
+import ExplainReportSheet from './ExplainReportSheet';
 import { newId } from '../../services/ids';
 
 const TABS = [
@@ -49,7 +48,7 @@ export default function VaultScreen() {
   const journal = useJournal();
   const auth = useAuth();
   const sync = useSync();
-  const assistant = useAssistant();
+  const [explaining, setExplaining] = useState(null); // { title, attachment? } while the sheet is open
   const todayKey = toDayKey();
 
   const handleAddedFile = async ({ sourceUri, filename, mimeType, category }) => {
@@ -117,13 +116,8 @@ export default function VaultScreen() {
     });
   };
 
-  const explainInAsk = (title) => {
-    assistant.appendMessage({
-      role: 'user',
-      text: `I uploaded a medical document titled "${title}" to my Vault. What key numbers or terms should I look out for and discuss with my OB-GYN?`,
-    });
-    goTab('ask');
-  };
+  const openFile = (att) =>
+    openVaultFile(att.localUri, att.mimeType).catch((e) => Alert.alert('Could not open this file', e?.message || 'Please try again.'));
 
   const filteredAttachments = useMemo(
     () =>
@@ -203,7 +197,7 @@ export default function VaultScreen() {
                     <View style={{ flex: 1 }}>
                       <T v="labelLg">{s.name}</T>
                       <T v="bodySm" color={Colors.onSurfaceVariant}>
-                        {[s.dosage, s.frequency].filter(Boolean).join(' • ') || 'Daily schedule'}
+                        {[s.dose, s.instructions].filter(Boolean).join(' • ') || 'Daily schedule'}
                       </T>
                       {todayLog && (
                         <T v="labelSm" color={Colors.secondary} style={{ marginTop: 2 }}>
@@ -214,13 +208,13 @@ export default function VaultScreen() {
                     <View style={styles.row8}>
                       <TouchableOpacity
                         style={styles.doseBtn}
-                        onPress={() => journal.logDose(s.id, todayKey, 'taken')}
+                        onPress={() => journal.logDose({ medicationId: s.id, timeMinutes: null }, 'taken', todayKey)}
                       >
                         <T v="labelSm" color={Colors.onSecondaryContainer}>Taken</T>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.doseBtn, { backgroundColor: Colors.surfaceContainerLow }]}
-                        onPress={() => journal.logDose(s.id, todayKey, 'skipped')}
+                        onPress={() => journal.logDose({ medicationId: s.id, timeMinutes: null }, 'skipped', todayKey)}
                       >
                         <T v="labelSm" color={Colors.onSurfaceVariant}>Skip</T>
                       </TouchableOpacity>
@@ -260,6 +254,7 @@ export default function VaultScreen() {
               {filteredAttachments.map((att) => (
                 <View key={att.id} style={styles.card}>
                   <View style={styles.row12}>
+                    <TouchableOpacity style={[styles.row12, { flex: 1 }]} onPress={() => openFile(att)} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Open ${att.title}`}>
                     {att.mimeType?.startsWith('image/') && att.localUri ? (
                       <Thumb localUri={att.localUri} />
                     ) : (
@@ -278,16 +273,18 @@ export default function VaultScreen() {
                           bg={att.remoteId ? Colors.secondaryContainer : Colors.surfaceContainerLow}
                           color={att.remoteId ? Colors.onSecondaryContainer : Colors.onSurfaceVariant}
                         />
+                        <T v="labelSm" color={Colors.primary}>Tap to open</T>
                       </View>
                     </View>
-                    <TouchableOpacity onPress={() => vault.removeAttachment(att)} hitSlop={8}>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => vault.removeAttachment(att)} hitSlop={8} accessibilityLabel={`Delete ${att.title}`}>
                       <Icon name="delete-outline" size={20} color={Colors.onSurfaceVariant} />
                     </TouchableOpacity>
                   </View>
 
                   <TouchableOpacity
                     style={styles.explainBtn}
-                    onPress={() => explainInAsk(att.title)}
+                    onPress={() => setExplaining({ title: att.title, attachment: att })}
                     activeOpacity={0.8}
                   >
                     <Icon name="auto-awesome" size={16} color={Colors.primary} />
@@ -307,7 +304,7 @@ export default function VaultScreen() {
                         {formatDayKey(e.dayKey)} • From Track journal
                       </T>
                     </View>
-                    <TouchableOpacity style={styles.explainChip} onPress={() => explainInAsk(e.title)}>
+                    <TouchableOpacity style={styles.explainChip} onPress={() => setExplaining({ title: e.title })}>
                       <T v="labelSm" color={Colors.primary}>Explain</T>
                     </TouchableOpacity>
                   </View>
@@ -317,6 +314,7 @@ export default function VaultScreen() {
           )}
         </View>
       )}
+      {explaining && <ExplainReportSheet title={explaining.title} attachment={explaining.attachment} onClose={() => setExplaining(null)} />}
     </ScrollView>
   );
 }

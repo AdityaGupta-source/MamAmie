@@ -14,6 +14,7 @@ import { Icon, T } from '../../components/ui';
 import { useOnboarding } from '../../stores/onboardingStore';
 import { useFood } from '../../stores/foodStore';
 import { useAssistant } from '../../stores/assistantStore';
+import { useUi } from '../../stores/uiStore';
 import { pregnancyStatus } from '../../services/pregnancyDating';
 import { toDayKey } from '../../services/dayKey';
 import { emergencyMessageFor } from '../../services/safetyScreening';
@@ -145,7 +146,8 @@ export default function AskScreen() {
   const todayTotals = useMemo(() => food.totalsForDay(todayKey), [food, todayKey]);
   const suggested = useMemo(() => suggestedQuestionsFor(preg, profile?.stage), [preg, profile?.stage]);
 
-  const sendQuestion = async (rawQuestion) => {
+  // `screenText` is the part the user wrote, when the question also carries text read from a report.
+  const sendQuestion = async (rawQuestion, screenText) => {
     const q = (rawQuestion ?? input).trim();
     if (!q || sending) return;
 
@@ -154,7 +156,7 @@ export default function AskScreen() {
     assistant.appendMessage({ role: 'user', text: q });
 
     // 1. On-device safety screen FIRST — before any AI call.
-    const emergency = emergencyMessageFor(q);
+    const emergency = emergencyMessageFor(screenText ?? q);
     if (emergency) {
       assistant.appendMessage({ role: 'emergency', text: emergency, source: 'safety-screen' });
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
@@ -185,6 +187,19 @@ export default function AskScreen() {
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
     }
   };
+
+  // Another screen (the Vault's "Explain") handed over a question: send it once the chat has loaded.
+  const { pendingAsk, setPendingAsk } = useUi();
+  const sendRef = useRef(null);
+  useEffect(() => {
+    sendRef.current = sendQuestion;
+  });
+  const chatReady = assistant.loaded && food.loaded;
+  useEffect(() => {
+    if (!pendingAsk || !chatReady) return;
+    setPendingAsk(null);
+    sendRef.current(pendingAsk.text, pendingAsk.screenText);
+  }, [pendingAsk, chatReady, setPendingAsk]);
 
   const messages = assistant.state.messages || [];
 
