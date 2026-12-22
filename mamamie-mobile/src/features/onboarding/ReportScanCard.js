@@ -1,16 +1,16 @@
 // Optional shortcut during onboarding: photograph or upload a medical report, read it on the phone,
 // and suggest answers from it. The report itself is kept in the Medical Vault.
 import React, { useState } from 'react';
-import { View, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, NativeModules, Platform } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import * as ImageManipulator from 'expo-image-manipulator';
 import { Colors, Fonts } from '../../constants/theme';
 import { T, Icon } from '../../components/ui';
 import { SecondaryButton, PrimaryButton } from '../../components/forms';
 import { useVault, saveFileToVault } from '../../stores/vaultStore';
 import { toggleChip, MULTIPLE_TYPES } from '../../models/onboarding';
 import { extractProfileHints, hasHints, SAMPLE_ONBOARDING_REPORT } from '../../utils/reportProfileHints';
+import { readReportText } from '../../services/reportText';
 import { SectionCard } from './StepLayout';
 
 const FIELD_LABELS = {
@@ -19,21 +19,6 @@ const FIELD_LABELS = {
   allergies: 'Allergy',
   medicationsAndSupplements: 'Medicine',
 };
-
-async function readText(uri) {
-  // Required lazily: the native module isn't in Expo Go or on web, and must not crash the bundle there.
-  // The JS wrapper loads everywhere, but only a native build has the module behind it.
-  if (!NativeModules.TextRecognition) throw new Error('OCR_UNAVAILABLE');
-  let TextRecognition;
-  try {
-    TextRecognition = require('@react-native-ml-kit/text-recognition').default;
-  } catch {
-    throw new Error('OCR_UNAVAILABLE');
-  }
-  const small = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1400 } }], { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG });
-  const res = await TextRecognition.recognize(small.uri);
-  return res?.text || '';
-}
 
 // Flattens hints into a reviewable list of { id, field, value, label }.
 function toSuggestions(h) {
@@ -81,7 +66,7 @@ export default function ReportScanCard({ draft, set }) {
     setNote(null);
     try {
       await keep({ uri: asset.uri, filename: asset.fileName || `Report ${new Date().toLocaleDateString()}.jpg`, mimeType: asset.mimeType || 'image/jpeg' });
-      showHints(await readText(asset.uri));
+      showHints(await readReportText(asset.uri));
     } catch (e) {
       setSuggestions([]);
       setOcrMissing(e?.message === 'OCR_UNAVAILABLE');

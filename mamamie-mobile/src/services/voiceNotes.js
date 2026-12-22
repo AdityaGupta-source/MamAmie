@@ -43,7 +43,7 @@ export async function deleteVoiceNote(note) {
 }
 
 export async function deleteAllVoiceNotes() {
-  if (DIR) await FileSystem.deleteAsync(DIR, { idempotent: true }).catch(() => {});
+  if (DIR) await FileSystem.deleteAsync(DIR, { idempotent: true });
 }
 
 // "1:05" from milliseconds.
