@@ -19,7 +19,7 @@
 <main class="wrap legal">
   <p class="eyebrow">Legal</p>
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: 9 December 2026</p>
+  <p class="updated">Last updated: 22 December 2026</p>
 
   <p class="summary"><b>In short:</b> MamAmie works without an account, and what you enter stays on your device. If you create an account, a copy is backed up so it can sync between your devices. We don’t sell your data, show ads or use trackers. You can delete everything at any time.</p>
 
@@ -48,12 +48,14 @@
   <ul>
     <li><b>On your device, by default.</b> Everything you enter is saved on your phone, or in your browser when you use the web app. Without an account, none of it leaves your device, except when you use AI features (see below).</li>
     <li><b>In the cloud, only with an account.</b> If you sign in, your profile, journal and logs are backed up and synced to our database, and Vault files you upload are kept in private storage. Our database and storage are provided by Supabase. Each account can reach only its own data.</li>
-    <li><b>Never uploaded:</b> voice notes, your Ask conversations and the text recognised when you scan a report stay on your device.</li>
+    <li><b>Never backed up:</b> voice notes and your Ask conversations are saved only on your device. Voice notes never leave it. Ask messages are sent to an AI provider to be answered (see section 4).</li>
+    <li><b>Scanned reports:</b> the text in a report photo is read on your device. It stays there unless you choose <i>Explain</i> on a report in the Vault and send it to the AI.</li>
   </ul>
 
   <h2>4. AI features</h2>
-  <p>When you ask a question in Ask, analyse a meal photo or request an exercise plan, that request is sent through our server to an AI provider (Groq or Google Gemini) to produce an answer. We send only what is needed: your question or photo, plus context such as your stage, week, diet and any health conditions you entered. We don’t send your name or email. We don’t store your questions or the answers on our servers. The providers process requests under their own terms and privacy policies. We keep only a count of how many AI requests each account makes, to prevent misuse.</p>
-  <p>Before any message reaches an AI provider, your device checks it for urgent symptoms and shows emergency help straight away if it finds one.</p>
+  <p>When you ask a question in Ask, analyse a meal photo or request an exercise plan, that request is sent through our server to an AI provider (Groq or Google Gemini) to produce an answer. We send only what is needed: your question or photo, recent messages in the same Ask conversation, and context such as your stage, week, diet and any health conditions you entered. We don’t add your name or email. We don’t store your questions or the answers on our servers. The providers process requests under their own terms and privacy policies. We keep only a count of how many AI requests each account makes, to prevent misuse.</p>
+  <p>When you choose <i>Explain</i> on a report in the Vault, we send the report’s title and the text shown on screen, not the file itself. You can edit or remove that text first, including your name or anything else you want to keep private. It then becomes part of your Ask conversation.</p>
+  <p>Before a message you write reaches an AI provider, your device checks it for urgent symptoms and shows emergency help straight away if it finds one. Text read from a report photo is not checked this way.</p>
 
   <h2>5. How we use your data</h2>
   <ul>
